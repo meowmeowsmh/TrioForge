@@ -4367,7 +4367,9 @@ function renderConvList(convs) {
     // 1-11 months ago, then 1+ years ago.
     var lastGroup = null;
     convs.forEach(conv => {
-        var group = getDateGroup(conv.last_activity || conv.created);
+        var group = (conv.message_count === 0)
+            ? 'Not started'
+            : getDateGroup(conv.last_activity || conv.created);
         if (group !== lastGroup) {
             var heading = document.createElement('div');
             heading.className = 'group-heading';

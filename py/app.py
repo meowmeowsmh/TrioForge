@@ -1193,18 +1193,35 @@ def load_conversations() -> Dict[str, dict]:
     _ensure_cache()
     return _conversations_cache
 
+def _message_counts() -> Dict[str, int]:
+    """conversation_id -> message count, so chats never actually used sort last."""
+    try:
+        with _sqlite_lock:
+            cur = _sqlite_conn.cursor()
+            cur.execute("SELECT conversation_id, COUNT(*) FROM messages GROUP BY conversation_id")
+            return {row[0]: row[1] for row in cur.fetchall()}
+    except Exception as e:  # noqa: BLE001 - DB may not be ready yet; degrade cheaply
+        logger.warning("message counts unavailable: %s", e)
+        return {}
+
+
 def get_sorted_conversations() -> List[dict]:
     global _conversations_sorted, _conversations_dirty
     _ensure_cache()
     if _conversations_dirty or _conversations_sorted is None:
         convs = load_conversations()
-        # Most recently active first, so replying in an old chat moves it to the
-        # top instead of leaving it buried under its original creation date.
-        # `last_activity` is stamped on create + every message; conversations
-        # saved before that field existed fall back to `created`.
+        counts = _message_counts()
+        # Chats you actually talked in come first, most recently active on top;
+        # an empty "New Chat" you never used sinks to the bottom no matter how
+        # recently it was created. `last_activity` is stamped on every message;
+        # conversations saved before that field existed fall back to `created`.
         _conversations_sorted = sorted(
             convs.values(),
-            key=lambda c: (c.get('last_activity') or c.get('created') or '', c.get('order', 0)),
+            key=lambda c: (
+                1 if counts.get(c.get('id'), 0) > 0 else 0,   # has messages
+                c.get('last_activity') or c.get('created') or '',
+                c.get('order', 0),
+            ),
             reverse=True,
         )
         _conversations_dirty = False
@@ -3210,11 +3227,13 @@ def complete():
 @app.route('/conversations', methods=['GET'])
 def list_conversations():
     sorted_list = get_sorted_conversations()
+    counts = _message_counts()
     result = [{
         "id": c["id"],
         "title": c.get("title", "Untitled"),
         "created": c.get("created", ""),
         "last_activity": c.get("last_activity") or c.get("created", ""),
+        "message_count": counts.get(c["id"], 0),
         "order": c.get("order", 0)
     } for c in sorted_list]
     return jsonify(result)
@@ -3664,6 +3683,7 @@ def search_conversations():
     if not query:
         return jsonify([])
     convs = load_conversations()
+    counts = _message_counts()
     results = []
     for cid, conv in convs.items():
         title_match = query in conv.get('title', '').lower()
@@ -3673,6 +3693,7 @@ def search_conversations():
                 "title": conv.get("title", "Untitled"),
                 "created": conv.get("created", ""),
                 "last_activity": conv.get("last_activity") or conv.get("created", ""),
+                "message_count": counts.get(conv["id"], 0),
                 "order": conv.get("order", 0)
             })
     with _sqlite_lock:
@@ -3690,6 +3711,8 @@ def search_conversations():
                     "id": conv["id"],
                     "title": conv.get("title", "Untitled"),
                     "created": conv.get("created", ""),
+                    "last_activity": conv.get("last_activity") or conv.get("created", ""),
+                    "message_count": counts.get(conv["id"], 0),
                     "order": conv.get("order", 0)
                 })
     results.sort(key=lambda c: (c.get('last_activity') or c.get('created') or '', c.get('order', 0)), reverse=True)
