@@ -1198,7 +1198,15 @@ def get_sorted_conversations() -> List[dict]:
     _ensure_cache()
     if _conversations_dirty or _conversations_sorted is None:
         convs = load_conversations()
-        _conversations_sorted = sorted(convs.values(), key=lambda c: (c.get('order', 0), c.get('created', '')))
+        # Most recently active first, so replying in an old chat moves it to the
+        # top instead of leaving it buried under its original creation date.
+        # `last_activity` is stamped on create + every message; conversations
+        # saved before that field existed fall back to `created`.
+        _conversations_sorted = sorted(
+            convs.values(),
+            key=lambda c: (c.get('last_activity') or c.get('created') or '', c.get('order', 0)),
+            reverse=True,
+        )
         _conversations_dirty = False
     return _conversations_sorted
 
@@ -3206,6 +3214,7 @@ def list_conversations():
         "id": c["id"],
         "title": c.get("title", "Untitled"),
         "created": c.get("created", ""),
+        "last_activity": c.get("last_activity") or c.get("created", ""),
         "order": c.get("order", 0)
     } for c in sorted_list]
     return jsonify(result)
@@ -3663,6 +3672,7 @@ def search_conversations():
                 "id": conv["id"],
                 "title": conv.get("title", "Untitled"),
                 "created": conv.get("created", ""),
+                "last_activity": conv.get("last_activity") or conv.get("created", ""),
                 "order": conv.get("order", 0)
             })
     with _sqlite_lock:
@@ -3682,7 +3692,7 @@ def search_conversations():
                     "created": conv.get("created", ""),
                     "order": conv.get("order", 0)
                 })
-    results.sort(key=lambda c: (c.get('order', 0), c.get('created', '')))
+    results.sort(key=lambda c: (c.get('last_activity') or c.get('created') or '', c.get('order', 0)), reverse=True)
     return jsonify(results)
 
 # ── NEW ROUTE: Get conversation tree for import ──
