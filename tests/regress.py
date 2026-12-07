@@ -4722,13 +4722,15 @@ def test_recap_summarizes_the_conversation() -> None:
     recap = appmod._is_conversation_recap
     for msg in ("recap", "what is the recap", "can you summarize", "summary",
                 "tl;dr", "catch me up", "what did we talk about",
-                "summarize our conversation", "summarize the conversation so far"):
+                "summarize our conversation", "summarize the conversation so far",
+                "give me a recap of everything"):
         assert recap(msg), f"{msg!r} should be a conversation recap"
 
     # These are a web topic / a math question / a greeting, not a recap.
     for msg in ("summarize the latest AI news", "what is 2+2", "hello",
                 "explain what recap means in programming",
-                "write a summary of this article"):
+                "write a summary of this article",
+                "what does recap mean", "define recap"):
         assert not recap(msg), f"{msg!r} must not be a recap"
 
     # A recap skips the web search and carries an explicit summary instruction

@@ -5091,10 +5091,31 @@ _RECAP_WORD_RE = re.compile(
     r"\b(recap|summari[sz]e|summary|tl;?dr|catch ?me ?up)\b", re.IGNORECASE,
 )
 _RECAP_QUERY_RE = re.compile(r"what (?:have|did|do) we (?:talk|discuss|say|do)", re.IGNORECASE)
+# A definition ask ("what does recap mean", "define recap") wants the WORD's
+# meaning, which is the opposite of a conversation recap.
+_RECAP_DEFINITION_RE = re.compile(
+    r"\b(?:what (?:does|is|do)? .{0,25}? (?:mean|means|meaning)|"
+    r"define|definition|the meaning of)",
+    re.IGNORECASE,
+)
+# A bare recap ask: the word with an optional short lead-in and an optional
+# "of everything / of the conversation" tail.
+_RECAP_BARE_RE = re.compile(
+    r"^(?:"
+    r"(?:please|pls)[, ]*|(?:can|could) you (?:please )?|"
+    r"(?:give|do) (?:me )?(?:a|the) |"
+    r"what(?:'?s| is) (?:a|the) "
+    r")?"
+    r"(?:a|the |quick |short |brief )*"
+    r"(?:recap|summary|summari[sz]e|tl;?dr|catch ?me ?up)"
+    r"(?:\s+(?:of\s+)?(?:everything|all(?: of it)?|the (?:conversation|chat|discussion|history)|it))?"
+    r"[.!?]*$",
+    re.IGNORECASE,
+)
 _RECAP_TARGET_RE = re.compile(
-    r"\b(?:conversation|chat|discussion|history|above|so far|"
+    r"\b(?:conversation|chat|discussion|history|above|so far|everything|all of it|"
     r"our (?:talk|history|conversation|discussion)|"
-    r"we (?:talked|discussed|said|did)|"
+    r"we (?:talked|discussed|said|did)|what happened|"
     r"the messages?|this (?:chat|conversation))\b",
     re.IGNORECASE,
 )
@@ -5109,19 +5130,23 @@ _CONVERSATION_RECAP_INSTRUCTION = (
 def _is_conversation_recap(user_message: str) -> bool:
     """True when a short message asks to recap THIS conversation.
 
-    A bare "recap"/"summarize" (or a short "what is the recap") is a recap of
-    the chat. A longer ask must also NAME the conversation, so "summarize the
-    latest AI news" stays a web query rather than a recap.
+    A bare "recap"/"summarize" (or "what is the recap", "give me a recap of
+    everything") is a recap of the chat. A longer ask must also NAME the
+    conversation, so "summarize the latest AI news" stays a web query. A
+    definition ask ("what does recap mean", "define recap") is rejected: it wants
+    the word's meaning, not the conversation's summary.
     """
     t = user_message.strip()
     if not t or len(t) > 80:
         return False
     if _RECAP_QUERY_RE.search(t):
         return True
+    if _RECAP_DEFINITION_RE.search(t):
+        return False
+    if _RECAP_BARE_RE.search(t):
+        return True
     if not _RECAP_WORD_RE.search(t):
         return False
-    if len(t.split()) <= 4:
-        return True
     return bool(_RECAP_TARGET_RE.search(t))
 
 
