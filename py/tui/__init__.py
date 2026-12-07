@@ -10,4 +10,4 @@ Run it with the ``forge`` script at the repo root, or::
     PYTHONPATH=py .venv-linux/bin/python -m tui
 """
 
-__version__ = "1.9.9"
+__version__ = "2.0.0"

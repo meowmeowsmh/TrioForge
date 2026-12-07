@@ -28,9 +28,23 @@
 - **🤖 DeepSeek Harness plugin** — `dsh_run` hands a whole task to the DeepSeek Harness coding agent. Ships disabled by default; enable it in the 🧩 Plugins panel.
 - **Offline tools** — local models can use plugins now: a fenced ```tool {…}``` code-block protocol covers models without native function calling, and no workspace folder is required.
 
-### 1.9.9 — the current release
+### 2.0.0 — the newest release
 
-**This is the release to install.** A deliberate version jump (1.6.3 -> 1.9.9) to
+**This is the release to install.** A jump from 1.9.9, carrying all of it plus:
+
+- **🔎 Search returns what you asked for.** The search library's default backend
+  (Bing) was mis-parsing pages into unrelated results; the web app and the `forge`
+  terminal now use DuckDuckGo Lite/HTML directly.
+- **🗒 "recap" recaps the conversation** instead of searching the word.
+- **🧠 Local models remember the whole chat** through a compact digest, so a
+  small-context llama.cpp/ollama model can refer back without the full token cost.
+- **⏳ The status reads "✨ generating response…"** instead of "working with tools".
+- **📂 The chat sidebar is grouped by relative age** (Today → years) and sorted by
+  last activity, so a chat you just replied in jumps to the top.
+
+### 1.9.9
+
+> Superseded by **2.0.0** above. A deliberate version jump (1.6.3 -> 1.9.9) to
 mark the release where every provider can finally use tools. It carries all of 1.6.3
 plus:
 

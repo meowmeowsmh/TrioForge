@@ -3,9 +3,34 @@
 All notable changes to TrioForge, newest first. This file is also the body of each
 GitHub release (a workflow publishes it whenever a `v*` tag is pushed).
 
-## [1.9.9] — the current release
+## [2.0.0] — the newest release
 
-**The release to install.** A jump from 1.6.2, carrying everything below plus:
+**The release to install.** A jump from 1.9.9, carrying everything below plus:
+
+- **Web search matches your query again.** `duckduckgo-search` 8.x's `text()`
+  hard-forces the Bing backend, whose scraper mis-parses the page into unrelated
+  snippets — a software-release query came back as TikTok coins and a German
+  truck shop. Both the web app and the `forge` terminal client now call
+  DuckDuckGo's stable Lite/HTML scrapers directly, so results are relevant (or an
+  honest "no results" under a rate limit) instead of random.
+- **"recap" recaps the conversation.** With web search on, "what is the recap"
+  used to search the word and answer the dictionary definition. A recap request
+  now skips the search and gets an explicit "summarize the messages above"
+  instruction; a definition ask ("what does recap mean") is not a recap.
+- **Local models remember the whole chat.** Trimming a long conversation to fit a
+  small context window used to throw the old turns away; they are now compressed
+  into a compact "earlier in this conversation" digest, so a local
+  llama.cpp/ollama model can still refer back — cheaply.
+- **The working status reads like progress.** The non-streaming tool loop's
+  `🔧 working with tools… Ns` is now `✨ generating response… Ns`.
+- **The chat sidebar is sorted by activity.** Chats are grouped by relative age —
+  Today, 1 day ago … 6 days ago, 1-3 weeks ago, 1-11 months ago, then years — and
+  ordered newest-activity first, so a chat you just replied in jumps to the top.
+  Chats never used sort last under "Not started".
+
+## [1.9.9]
+
+> Superseded by **2.0.0** above. It carries everything below plus:
 
 - **Gemini native tool calling.** Gemini models call the agent's tools
   (workspace, plugins, skills, MCP) natively, with thinking signatures carried at

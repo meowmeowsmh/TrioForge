@@ -184,3 +184,11 @@ json_configuration/discord_bridge.json
 # Cached neural-voice list: a copy of Microsoft's public voice catalogue, kept so
 # the picker still fills in when the machine starts offline. Machine state, ~44 KB.
 json_configuration/tts_voices.json
+
+# Browser migration backup (contains saved passwords/cookies) — never commit
+chrome-to-brave-backup/
+
+# Personal local files — never commit (privacy)
+brave-settings-backup-*/
+batman-background.html
+wallpaper-cycle.html
