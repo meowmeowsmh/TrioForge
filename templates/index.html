@@ -4369,9 +4369,19 @@ function renderConvList(convs) {
         convList.innerHTML = '<div class="no-results">🔍 No chats found</div>';
         return;
     }
+    // Belt-and-braces: even if the server hands back an unordered list (e.g. an
+    // older backend), render newest activity first and never-used chats last.
+    convs = convs.slice().sort(function(a, b) {
+        var am = (a.message_count === 0) ? 0 : 1;
+        var bm = (b.message_count === 0) ? 0 : 1;
+        if (am !== bm) return bm - am;                    // used chats first
+        var at = a.last_activity || a.created || '';
+        var bt = b.last_activity || b.created || '';
+        return bt < at ? -1 : (bt > at ? 1 : 0);          // newest first
+    });
     convList.innerHTML = '';
-    // The list arrives sorted by last activity (newest first), so a group is
-    // emitted whenever the relative-age label changes: New, 1-3 weeks ago,
+    // The list is now newest-first, so a group is emitted whenever the
+    // relative-age label changes: Today, 1-6 days ago, 1-3 weeks ago,
     // 1-11 months ago, then 1+ years ago.
     var lastGroup = null;
     convs.forEach(conv => {
