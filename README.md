@@ -69,7 +69,7 @@ plus:
   made 38 tool calls) used to burn every step still investigating and then return
   `"The model did not finish within the tool-call limit."` The **last** step now
   withdraws the tools and demands the summary; the budget also went 20 → 30. While a
-  tool turn runs the bubble shows `🔧 working with tools… Ns` (a non-streaming loop
+  tool turn runs the bubble shows `✨ generating response… Ns` (a non-streaming loop
   used to leave it completely blank).
 - **🔁 One dropped socket no longer ends the turn.** `10053`/`10054`,
   `RemoteDisconnected` and resets are retried once; real `401`/`429` failures are

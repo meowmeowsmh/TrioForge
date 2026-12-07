@@ -7208,7 +7208,7 @@ function actuallySend(text) {
         // so no tokens arrive until it finishes. Say what is happening instead of
         // looking like the provider never answered.
         if (botDiv.dataset.toolMode === '1') {
-            waitNote.textContent = '🔧 working with tools… ' + s + 's';
+            waitNote.textContent = '✨ generating response… ' + s + 's';
             return;
         }
         if (liveReasoningChars > 0) {
@@ -7419,7 +7419,7 @@ function actuallySend(text) {
                                         _wn.style.cssText = 'color:#8b949e;font-size:12px;margin-top:8px;';
                                         botDiv.appendChild(_wn);
                                     }
-                                    _wn.textContent = '🔧 working with tools… '
+                                    _wn.textContent = '✨ generating response… '
                                         + (data.elapsed ? data.elapsed + 's' : '');
                                 }
                                 if (data.reasoning) {
