@@ -687,23 +687,33 @@ def _search_available() -> bool:
 
 
 def _ddgs_search(query: str, max_results: int = 3) -> list:
-    """One DDGS search, tolerant of the two shipped signatures.
+    """One web search via DuckDuckGo's stable Lite/HTML scrapers.
 
-    `duckduckgo_search` declares ``text(self, keywords, …)`` while its renamed
-    successor ``ddgs`` declares ``text(self, query, …)``. Calling it positionally
-    raised ``DDGS.text() missing 1 required positional argument: 'keywords'`` and
-    every single search silently returned nothing — the user got an answer with no
-    web context and an ERROR line in the log. Each call is explicit here, so a
-    signature change surfaces as a real TypeError instead of a wrong-keyword call.
+    ddgs 8.1.x's public ``text()`` unconditionally forces the Bing backend (the
+    source hard-codes ``backends = ["bing"]``), and its Bing scraper mis-parses the
+    page into UNRELATED snippets — a query for a software release came back as
+    TikTok coins / a German truck shop. The private ``_text_lite`` / ``_text_html``
+    methods are the working scrapers, so they are called directly. An empty result
+    beats a wrong answer.
     """
     cls = _ddgs()
     if cls is None:
         raise RuntimeError("web search unavailable (pip install duckduckgo-search)")
     client = cls()
-    try:
-        return list(client.text(keywords=query, max_results=max_results))
-    except TypeError:
-        return list(client.text(query=query, max_results=max_results))
+    last_err = None
+    for method_name in ("_text_lite", "_text_html"):
+        method = getattr(client, method_name, None)
+        if method is None:
+            continue
+        try:
+            raw = method(query, None, None, max_results)
+        except Exception as exc:  # noqa: BLE001 - signature drift / rate limit
+            last_err = exc
+            continue
+        if raw:
+            return list(raw)
+    logger.warning("web search failed on lite + html scrapers: %s", last_err)
+    return []
 
 os.makedirs(os.path.dirname(CONVERSATIONS_FILE), exist_ok=True)
 os.makedirs(os.path.dirname(MODEL_CONFIG_FILE), exist_ok=True)

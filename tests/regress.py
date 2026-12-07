@@ -4708,6 +4708,64 @@ def test_web_search_for_local_models() -> None:
 
 
 # ---------------------------------------------------------------------------
+def test_web_search_uses_ddg_not_broken_bing() -> None:
+    """Search must not go through ddgs's broken Bing dispatcher.
+
+    ddgs 8.1.x's public text() hard-forces the Bing backend (the source sets
+    `backends = ["bing"]`), and that scraper mis-parses the page into unrelated
+    snippets. Both search paths must call the stable _text_lite/_text_html
+    scrapers directly instead.
+    """
+    _title("web search uses DuckDuckGo, not Bing")
+    import sys
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "py"))
+    import duckduckgo_search as dds
+    import app as forge_app
+
+    calls = []
+
+    class Fake:
+        def _text_lite(self, keywords, region, timelimit, max_results):
+            calls.append("lite")
+            return [{"title": "Lite result", "body": "relevant", "href": "https://x"}]
+
+        def _text_html(self, keywords, region, timelimit, max_results):
+            calls.append("html")
+            return []
+
+        def text(self, *a, **k):
+            calls.append("text")  # the broken Bing path — must never be hit
+            return [{"title": "Bing garbage", "body": "tiktok coins", "href": "https://bing"}]
+
+    # Web app path.
+    saved_cls, saved_tried = forge_app._ddgs_cls, forge_app._ddgs_tried
+    forge_app._ddgs_cls, forge_app._ddgs_tried = Fake, True
+    try:
+        r = forge_app._ddgs_search("x", 2)
+    finally:
+        forge_app._ddgs_cls, forge_app._ddgs_tried = saved_cls, saved_tried
+    assert r and r[0]["title"] == "Lite result", r
+    assert "text" not in calls, "the broken Bing text() dispatcher must not be called"
+
+    # TUI path (forge /search + the model's web_search tool).
+    from tui import tools
+    saved_ddgs, saved_ws = dds.DDGS, tools.WEB_SEARCH_ON
+    dds.DDGS = Fake
+    tools.set_web_search(True)
+    try:
+        out = tools.t_web_search("x", 2)
+    finally:
+        dds.DDGS = saved_ddgs
+        tools.set_web_search(saved_ws)
+    assert "Lite result" in out, out
+    assert "tiktok" not in out.lower(), out
+    assert "text" not in calls, calls
+    print("  both search paths call DuckDuckGo Lite/HTML, never the broken Bing text() -> OK")
+
+
+# ---------------------------------------------------------------------------
 def test_recap_summarizes_the_conversation() -> None:
     """A "recap" must recap the chat, not search the web and answer the word.
 
@@ -5179,6 +5237,7 @@ def main() -> int:
              test_recursive_file_list_is_symlink_safe,
              test_pipe_and_memory_lock_are_safe,
              test_web_search_for_local_models,
+             test_web_search_uses_ddg_not_broken_bing,
              test_recap_summarizes_the_conversation,
              test_setup_check_counts_models_not_projectors,
              test_turn_stats_footer,

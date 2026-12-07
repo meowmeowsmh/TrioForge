@@ -16,7 +16,7 @@
   "install.ps1": "876d84adf86b6224ae24187f09335906a9db222bd71f47696276f84b3aa32250",
   "install.sh": "691e10977980d89f66d713e9dfd34fcb6f7b9614d671eef5e8f8085d51a4407c",
   "py/__init__.py": "c12d9140df7911d82384caa228fb187cebdcc1d63985fa43a3125692cb4bb7c6",
-  "py/app.py": "603fcebc361a9e20b4860458864442e5cde51e4a5cecaf3721f656f684ce4061",
+  "py/app.py": "c0b05d6f91aec27b5b1f2b5f9cfb7ad826ac25a47ad798f05bda4f5f4d535b0d",
   "py/backup_store.py": "10273d03fcb721baadf32bf8cd324687d33ddf2c63b198efc6e1c81b139ab033",
   "py/comfyui_service.py": "ca95b117fa566c3eb6f9dc32af32ae23b0f544f00ca55f5a52989934d5f84050",
   "py/common.py": "5b36ac50a65880a4e22b81bd282fdf33c809176032555b6e340b0795a4d653a2",
@@ -88,7 +88,7 @@
   "py/tui/team_roles.py": "9cc7ff9e8b0ea9a684303d6896e71e1943a905b25d0a2b25f8003eca1b0aa299",
   "py/tui/textual_app.py": "f63d962978d9611134c3507b97ec9d9f8f4f98c51532e929361dbed721ec1d50",
   "py/tui/theme.py": "bdd3bea604a4e8a81430a5d5276971909fd580e06ce5231ecd63f8b95dddd81e",
-  "py/tui/tools.py": "45133e7860941f92011a432f7df2757e704b9202adb64d88b094ad1b4a4008d5",
+  "py/tui/tools.py": "28203b0dfdab43ac40e69cea64c4dd22b1b6f55a60de637bb42929aeb1b24fde",
   "py/tui/vision.py": "7445099e359cef74d686a11f854f704bcf89a927e6854445e651baf475eb0b6f",
   "py/tui/wizard.py": "09e646f836b083f9ecf8327edd0229b9391d10986ed36cade4b3057fee5f5b6a",
   "py/version.py": "12a4f7dddfc8618b71cb995686cf7edd1f1120cff3c3ff6c87df28e6230fe0ad",
@@ -122,6 +122,6 @@
   "templates/index.html": "5663d1fb25a753abee079bc5278cbb6b597fe8f25ac5569e3c68e5cbafdcd0de",
   "voice_agent.bat": "8333e5c79befc31b241a003e26bb7cf18a6123e0e3546b9e2ed9e681f0a8ae02"
  },
- "generated": "2026-12-08T02:41:34",
+ "generated": "2026-12-08T02:50:48",
  "note": ""
 }

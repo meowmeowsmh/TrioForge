@@ -432,14 +432,25 @@ def t_web_search(query: str = "", max_results: int = 5, **_kw) -> str:
     try:
         from duckduckgo_search import DDGS
         n = max(1, min(int(max_results or 5), 10))
-        results = list(DDGS().text(query, max_results=n))
-        # DuckDuckGo's anonymous API rate-limits hard: under a burst of searches it
+        # ddgs 8.1.x's public text() hard-forces the Bing backend and its scraper
+        # mis-parses pages into UNRELATED snippets, so call the stable Lite/HTML
+        # scrapers directly. The anonymous API rate-limits hard: under a burst it
         # returns an empty list, which a local model then misread as "wrong query"
-        # and asked again (the WandaVision loop). One retry after a breath, plus an
-        # honest message, lets a transient throttle clear instead of looping.
-        if not results:
+        # and asked again. One retry after a breath lets a transient throttle clear.
+        client = DDGS()
+        results = []
+        for method_name in ("_text_lite", "_text_html"):
+            method = getattr(client, method_name, None)
+            if method is None:
+                continue
+            try:
+                raw = method(query, None, None, n)
+            except Exception:
+                raw = None
+            if raw:
+                results = list(raw)
+                break
             time.sleep(1.0)
-            results = list(DDGS().text(query, max_results=n))
     except ImportError:
         return ("error: web search needs the duckduckgo-search package "
                 "(pip install duckduckgo-search)")
