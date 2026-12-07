@@ -4708,6 +4708,49 @@ def test_web_search_for_local_models() -> None:
 
 
 # ---------------------------------------------------------------------------
+def test_recap_summarizes_the_conversation() -> None:
+    """A "recap" must recap the chat, not search the web and answer the word.
+
+    With web search on, "what is the recap" used to hit the search engine, which
+    returned dictionary results for "recap" and the model answered the definition
+    instead of looking back at the conversation. A recap request now skips the
+    search and gets an explicit summary instruction.
+    """
+    _title("recap summarizes the conversation")
+    import app as appmod
+
+    recap = appmod._is_conversation_recap
+    for msg in ("recap", "what is the recap", "can you summarize", "summary",
+                "tl;dr", "catch me up", "what did we talk about",
+                "summarize our conversation", "summarize the conversation so far"):
+        assert recap(msg), f"{msg!r} should be a conversation recap"
+
+    # These are a web topic / a math question / a greeting, not a recap.
+    for msg in ("summarize the latest AI news", "what is 2+2", "hello",
+                "explain what recap means in programming",
+                "write a summary of this article"):
+        assert not recap(msg), f"{msg!r} must not be a recap"
+
+    # A recap skips the web search and carries an explicit summary instruction
+    # instead of the bare word that the model can answer as a definition.
+    assert appmod._run_web_search("what is the recap", True) == ""
+    prompt = appmod._build_final_prompt("", "what is the recap", [], "")
+    assert "recap THIS conversation" in prompt, prompt
+    assert "Web search results" not in prompt
+
+    # With an attachment the same words mean "summarise the file", not the chat.
+    prompt_file = appmod._build_final_prompt(
+        "", "summarize this",
+        [{"name": "notes.txt", "b64": "aGVsbG8=", "mime": "text/plain"}], "")
+    assert "recap THIS conversation" not in prompt_file
+
+    # With real search results (a topic summary), the recap instruction stays out.
+    prompt_search = appmod._build_final_prompt("", "recap", [], "some search snippet")
+    assert "recap THIS conversation" not in prompt_search
+    print("  recap skips search and is told to summarize the chat -> OK")
+
+
+# ---------------------------------------------------------------------------
 # the Setup panel must count MODELS, not vision projectors, and agree with the
 # scanner the model picker uses
 # ---------------------------------------------------------------------------
@@ -5094,6 +5137,7 @@ def main() -> int:
              test_recursive_file_list_is_symlink_safe,
              test_pipe_and_memory_lock_are_safe,
              test_web_search_for_local_models,
+             test_recap_summarizes_the_conversation,
              test_setup_check_counts_models_not_projectors,
              test_turn_stats_footer,
              test_model_card_endpoint,

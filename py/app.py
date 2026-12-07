@@ -5031,8 +5031,55 @@ def _run_chat_with_tools_claude(provider, messages, extra_kwargs, max_steps=20):
 
 
 # ── Route helpers ──
+# ── Conversation-recap detection ──────────────────────────────────────────────
+# "recap" / "summarise" should recap THIS chat, not be answered as a word. Web
+# search hijacks it (it searches "recap" and returns a dictionary definition),
+# so a recap request skips search and gets an explicit summary instruction.
+
+_RECAP_WORD_RE = re.compile(
+    r"\b(recap|summari[sz]e|summary|tl;?dr|catch ?me ?up)\b", re.IGNORECASE,
+)
+_RECAP_QUERY_RE = re.compile(r"what (?:have|did|do) we (?:talk|discuss|say|do)", re.IGNORECASE)
+_RECAP_TARGET_RE = re.compile(
+    r"\b(?:conversation|chat|discussion|history|above|so far|"
+    r"our (?:talk|history|conversation|discussion)|"
+    r"we (?:talked|discussed|said|did)|"
+    r"the messages?|this (?:chat|conversation))\b",
+    re.IGNORECASE,
+)
+
+_CONVERSATION_RECAP_INSTRUCTION = (
+    "The user is asking you to recap THIS conversation. Summarize the messages "
+    "above — what the user asked, what you answered, and any conclusions — as a "
+    "short, scannable recap. Do not look the word up and do not search the web."
+)
+
+
+def _is_conversation_recap(user_message: str) -> bool:
+    """True when a short message asks to recap THIS conversation.
+
+    A bare "recap"/"summarize" (or a short "what is the recap") is a recap of
+    the chat. A longer ask must also NAME the conversation, so "summarize the
+    latest AI news" stays a web query rather than a recap.
+    """
+    t = user_message.strip()
+    if not t or len(t) > 80:
+        return False
+    if _RECAP_QUERY_RE.search(t):
+        return True
+    if not _RECAP_WORD_RE.search(t):
+        return False
+    if len(t.split()) <= 4:
+        return True
+    return bool(_RECAP_TARGET_RE.search(t))
+
+
 def _run_web_search(user_message: str, enabled: bool) -> str:
     """Return up to 3 web-search snippets joined into one context string."""
+    if _is_conversation_recap(user_message):
+        # A recap is about THIS conversation; searching the web would answer the
+        # word "recap", not the chat.
+        return ""
     if not (enabled and _search_available() and user_message.strip()):
         return ""
     t0 = time.time()
@@ -5064,6 +5111,11 @@ def _build_final_prompt(system_prompt: str, user_message: str, files: List[dict]
     parts = []
     if inline_system and system_prompt:
         parts.append(system_prompt)
+    if _is_conversation_recap(user_message) and not search_context and not files:
+        # The user asked to recap the conversation, not to define "recap": put an
+        # explicit summary instruction ahead of the bare word so a local model has
+        # no room to answer it as a dictionary look-up.
+        parts.append(_CONVERSATION_RECAP_INSTRUCTION)
     if search_context:
         parts.append(
             f"Web search results for '{user_message}':\n{search_context}\n\n"
