@@ -1402,6 +1402,33 @@ def describe_image_with_llava(image_b64):
         logger.warning("llava fallback failed: %s", e)
         return ""
 
+def _conversation_digest(dropped, cap_chars=1400):
+    """Compress trimmed-out turns into a compact map of the earlier conversation.
+
+    A local model with a small context window used to silently forget everything
+    past the last few turns, so "recap" (or any back-reference) could not see the
+    earlier discussion. Those turns are no longer thrown away: they become one
+    short "earlier in this conversation" note — a few tokens per turn, newest
+    first — so the model keeps a cheap map of the whole chat.
+    """
+    lines = []
+    total = 0
+    for m in reversed(dropped):  # newest dropped first: closest to the kept tail
+        role = "assistant" if m.get("role") in ("assistant", "bot") else "user"
+        text = " ".join((m.get("content") or "").split())
+        if not text:
+            continue
+        line = f"- {role}: {text[:80]}" + ("…" if len(text) > 80 else "")
+        if total + len(line) + 1 > cap_chars:
+            break
+        lines.append(line)
+        total += len(line) + 1
+    if not lines:
+        return ""
+    lines.reverse()  # read oldest -> newest
+    return "Earlier in this conversation (older turns compressed):\n" + "\n".join(lines)
+
+
 def trim_conversation_history(messages, max_messages=10, max_tokens=3000, ctx_size=None):
     """Trim a message list so the request fits the model's context window.
 
@@ -1410,6 +1437,11 @@ def trim_conversation_history(messages, max_messages=10, max_tokens=3000, ctx_si
     so a long system prompt pushed the request past n_ctx and llama.cpp rejected
     it outright (8241 > 8192, HTTP 400). Oldest non-system turns are dropped
     first; the system message and the newest turn are never removed.
+
+    Dropped turns are no longer discarded: they are compressed into a compact
+    "earlier in this conversation" note, so a small-context local model still
+    remembers the whole chat (cheaply) instead of forgetting everything before
+    the last few messages.
     """
     if not messages:
         return messages
@@ -1421,6 +1453,7 @@ def trim_conversation_history(messages, max_messages=10, max_tokens=3000, ctx_si
             ctx = int(ctx_size)
         except (TypeError, ValueError):
             ctx = 0
+    dropped = []
     if ctx > 0:
         budget_chars = max(1024, ctx - max(256, ctx // 4)) * 4
     else:
@@ -1432,13 +1465,31 @@ def trim_conversation_history(messages, max_messages=10, max_tokens=3000, ctx_si
             # start ignoring the persona, the skills index and the ask-first rule:
             # the instructions had been trimmed away, silently.
             head = [messages[0]] if messages[0].get("role") == "system" else []
-            messages = head + messages[-(max_messages - len(head)):]
+            keep_n = max_messages - len(head)
+            dropped = list(messages[len(head):len(messages) - keep_n])
+            messages = head + messages[-keep_n:]
+
     total = sum(len(str(m.get("content", ""))) for m in messages)
     while total > budget_chars and len(messages) > 2:
         idx = 1 if messages[0].get("role") == "system" else 0
         if idx >= len(messages) - 1:
             break
-        total -= len(str(messages.pop(idx).get("content", "")))
+        popped = messages.pop(idx)
+        dropped.append(popped)
+        total -= len(str(popped.get("content", "")))
+
+    if dropped:
+        digest = _conversation_digest(dropped, cap_chars=max(512, budget_chars // 3))
+        if digest:
+            insert_at = 1 if messages and messages[0].get("role") == "system" else 0
+            messages.insert(insert_at, {"role": "user", "content": digest})
+            # The digest is context too; if it overflows the budget, drop the oldest
+            # KEPT turns (right after the digest) — never the digest, system, or the
+            # final turn — rather than blowing n_ctx again.
+            total = sum(len(str(m.get("content", ""))) for m in messages)
+            drop_idx = insert_at + 1
+            while total > budget_chars and drop_idx < len(messages) - 1:
+                total -= len(str(messages.pop(drop_idx).get("content", "")))
     return messages
 
 def get_ollama_memory_settings():

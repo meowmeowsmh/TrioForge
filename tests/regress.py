@@ -4988,6 +4988,46 @@ def test_context_window_is_respected() -> None:
 
 
 # ---------------------------------------------------------------------------
+def test_local_history_is_digested_not_lost() -> None:
+    """A small-context local model must still remember the whole conversation.
+
+    Trimming used to THROW AWAY every turn past the last few, so a local
+    llama.cpp/ollama model could not recap (or even refer back to) anything said
+    earlier. The dropped turns are now compressed into one compact
+    "earlier in this conversation" note, so the model keeps a cheap map of the
+    whole chat instead of forgetting it.
+    """
+    _title("trimmed history keeps a compact digest")
+    import sys
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "py"))
+    import app as forge_app
+
+    messages = [{"role": "system", "content": "be helpful"}]
+    for i in range(20):
+        messages.append({"role": "user", "content": "question %d about topic%d" % (i, i)})
+        messages.append({"role": "assistant", "content": "answer %d " % i + "w" * 300})
+    messages.append({"role": "user", "content": "recap everything"})
+
+    trimmed = forge_app.trim_conversation_history(list(messages), max_messages=10, max_tokens=3000)
+    digest = next((m["content"] for m in trimmed
+                   if m["content"].startswith("Earlier in this conversation")), "")
+
+    assert digest, "dropped turns must be replaced by a digest, not deleted"
+    assert "topic0" in digest and "topic10" in digest, \
+        "early topics must survive inside the digest: " + digest[:200]
+    assert len(digest) < 4000, "the digest must stay compact"
+    assert trimmed[-1]["content"] == "recap everything", "newest turn must survive verbatim"
+    assert trimmed[0]["role"] == "system", "system prompt must survive"
+
+    # A chat that already fits must not gain a pointless digest.
+    short = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
+    assert forge_app.trim_conversation_history(list(short)) == short
+    print("  old turns become a compact digest; the newest turn survives -> OK")
+
+
+# ---------------------------------------------------------------------------
 # llama.cpp turns a native `tools` array into a GBNF grammar, and its generator
 # crashes on some schemas ("failed to parse grammar") - a 400 that killed the
 # whole turn. Local providers must therefore get the TEXT protocol only.
@@ -5146,6 +5186,7 @@ def main() -> int:
              test_llama_installer_picks_binary_not_cudart,
              test_base_model_detection,
              test_context_window_is_respected,
+             test_local_history_is_digested_not_lost,
              test_local_provider_never_sends_native_tools,
              test_download_ranking_prefers_instruct,
              test_pool_command_selects_team]
