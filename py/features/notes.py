@@ -3098,22 +3098,29 @@ html.embedded #fsBtn { display: none !important; }</style>
             });
     }
 
+    // Relative-age group label for the notes list (same buckets as the chat
+    // sidebar): Today, 1-6 days ago, 1-3 weeks ago, 1-11 months ago, then years.
     function getDateGroup(dateStr) {
+        if (!dateStr) return 'Today';
         var now = new Date();
         var date = new Date(dateStr);
-        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        var yesterday = new Date(today);
-        yesterday.setDate(yesterday.getDate() - 1);
-        var weekStart = new Date(today);
-        weekStart.setDate(weekStart.getDate() - today.getDay());
-        var lastWeekStart = new Date(weekStart);
-        lastWeekStart.setDate(lastWeekStart.getDate() - 7);
-        var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-        if (d.getTime() === today.getTime()) return 'Today';
-        if (d.getTime() === yesterday.getTime()) return 'Yesterday';
-        if (d >= weekStart) return 'This Week';
-        if (d >= lastWeekStart) return 'Last Week';
-        return 'Older';
+        if (isNaN(date.getTime())) return 'Today';
+        // Calendar-day difference (not 24h periods) so "today" means today's date.
+        var a = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var b = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        var days = Math.round((a - b) / 86400000);
+        if (days <= 0) return 'Today';
+        if (days === 1) return '1 day ago';
+        if (days <= 6) return days + ' days ago';
+        if (days < 14) return '1 week ago';
+        if (days < 21) return '2 weeks ago';
+        if (days < 28) return '3 weeks ago';
+        var months = (now.getFullYear() - date.getFullYear()) * 12 + (now.getMonth() - date.getMonth());
+        if (now.getDate() < date.getDate()) months--;     // that month isn't complete yet
+        if (months < 1) months = 1;                        // 28-30 days: still "1 month ago"
+        if (months < 12) return months + (months === 1 ? ' month ago' : ' months ago');
+        var years = Math.floor(months / 12);
+        return years + (years === 1 ? ' year ago' : ' years ago');
     }
 
     function renderSidebar(notes) {
@@ -3148,8 +3155,20 @@ html.embedded #fsBtn { display: none !important; }</style>
             groups[group].push({ id, note });
         });
 
-        var groupOrder = ['Today', 'Yesterday', 'This Week', 'Last Week', 'Older'];
-        groupOrder.forEach(groupName => {
+        // Order the age buckets newest-first (Today, 1 day ago, ... years) by the
+        // newest note inside each, instead of a fixed list that only knew "Older".
+        var groupNames = Object.keys(groups).sort(function(a, b) {
+            function newest(items) {
+                var t = 0;
+                items.forEach(function(it) {
+                    var v = new Date(it.note.created).getTime();
+                    if (v > t) t = v;
+                });
+                return t;
+            }
+            return newest(groups[b]) - newest(groups[a]);
+        });
+        groupNames.forEach(groupName => {
             var items = groups[groupName];
             if (!items) return;
             var heading = document.createElement('div');
