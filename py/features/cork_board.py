@@ -816,6 +816,12 @@ def _save_imported_attachment(att):
         ext = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif",
                "image/webp": "webp", "video/mp4": "mp4",
                "video/webm": "webm", "video/quicktime": "mov"}.get(mime, "bin")
+    # Only media the board can actually show belongs under /static. A .py/.exe
+    # copied there would be served back as a raw document - clicking its link is
+    # what replaced the whole board with a wall of source code.
+    if ext not in {"png", "jpg", "jpeg", "gif", "webp", "pdf",
+                   "mp4", "webm", "mov", "mp3", "wav", "ogg", "m4a"}:
+        return None
     upload_dir = root_path("static", "uploads", "corkboard")
     os.makedirs(upload_dir, exist_ok=True)
     unique = str(uuid.uuid4()) + "." + ext
@@ -855,24 +861,30 @@ def import_conversation_tree():
         content = n.get('content', '')
 
         # Carry the message's picture/video over: the chat keeps them in its own
-        # attachment store, so copy each one next to the board's uploads and
-        # reference it from the pin. Without this the import kept only the text and
-        # the picture in the chat message simply vanished from the pin.
+        # attachment store, so copy each one next to the board's uploads and show
+        # it FIRST — a picture appended under a paragraph sits below the fold in a
+        # pin, so the pin looked empty even when the image had been imported.
         image_url = None
         filename = None
-        extra = []
+        image_md = []
+        link_md = []
+        note_md = []
         for im in (n.get('images') or []):
             url = _save_imported_attachment(im)
             if url:
                 if not image_url:
                     image_url, filename = url, (im.get('name') or None)
-                extra.append("![{}]({})".format(im.get('name') or 'image', url))
+                image_md.append("![{}]({})".format(im.get('name') or 'image', url))
         for f in (n.get('files') or []):
             url = _save_imported_attachment(f)
             if url:
-                extra.append("[📎 {}]({})".format(f.get('name') or 'file', url))
-        if extra:
-            content = (content + "\n\n" + "\n\n".join(extra)).strip()
+                link_md.append("[📎 {}]({})".format(f.get('name') or 'file', url))
+            else:
+                # Don't link a non-media file: it is not served from /static, and a
+                # plain note keeps the name without a dead/broken target.
+                note_md.append("📎 attached: {}".format(f.get('name') or 'file'))
+        parts = image_md + ([content] if content else []) + link_md + note_md
+        content = "\n\n".join(parts)
 
         title = n.get('title') or (content[:40] + ('…' if len(content) > 40 else '')) or role.capitalize()
         x, y = layout.get(node_id, (0, 0))
@@ -881,8 +893,8 @@ def import_conversation_tree():
             "content": content,
             "x": x,
             "y": y,
-            "width": 240,
-            "height": 200,  # increased height for imported pins
+            "width": 280 if image_url else 240,
+            "height": 300 if image_url else 200,  # room for the picture at the top
             "color": role_colors.get(role, "yellow"),
             "rotation": 0,
             "tags": [conv_tag, role],
@@ -3585,7 +3597,13 @@ function convertHighlights(text) {
 function md(source) {
     var html = '';
     try { html = marked.parse(source || ''); } catch (e) { html = String(source); }
-    try { return DOMPurify.sanitize(html); } catch (e) { return escapeHtml(String(source)); }
+    try {
+        html = DOMPurify.sanitize(html);
+        // A link clicked inside a pin must never replace the board itself with a
+        // raw file (that is how the whole board once turned into .py source).
+        html = html.replace(/<a\s+(?![^>]*\btarget=)/gi, '<a target="_blank" rel="noopener" ');
+        return html;
+    } catch (e) { return escapeHtml(String(source)); }
 }
 
 // ─── AI Assist in Modal ──────────────────────────────
