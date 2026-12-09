@@ -867,8 +867,19 @@ def import_conversation_tree():
         image_url = None
         filename = None
         image_md = []
+        media_md = []
         link_md = []
         note_md = []
+
+        # A generated video/audio lives in the message's meta (not in files), so
+        # importing it used to drop the clip and keep only the "🎬 …" caption.
+        meta = n.get('meta') or {}
+        if isinstance(meta.get('video'), str) and meta['video'].startswith('/static/'):
+            media_md.append('<video controls preload="metadata" src="{}" '
+                            'style="width:100%;border-radius:6px;"></video>'.format(meta['video']))
+        if isinstance(meta.get('audio'), str) and meta['audio'].startswith('/static/'):
+            media_md.append('<audio controls src="{}" style="width:100%;"></audio>'.format(meta['audio']))
+
         for im in (n.get('images') or []):
             url = _save_imported_attachment(im)
             if url:
@@ -877,13 +888,17 @@ def import_conversation_tree():
                 image_md.append("![{}]({})".format(im.get('name') or 'image', url))
         for f in (n.get('files') or []):
             url = _save_imported_attachment(f)
-            if url:
+            if url and (f.get('mime') or '').startswith('video'):
+                # A video attachment becomes a real player, not a download link.
+                media_md.append('<video controls preload="metadata" src="{}" '
+                                'style="width:100%;border-radius:6px;"></video>'.format(url))
+            elif url:
                 link_md.append("[📎 {}]({})".format(f.get('name') or 'file', url))
             else:
                 # Don't link a non-media file: it is not served from /static, and a
                 # plain note keeps the name without a dead/broken target.
                 note_md.append("📎 attached: {}".format(f.get('name') or 'file'))
-        parts = image_md + ([content] if content else []) + link_md + note_md
+        parts = image_md + media_md + ([content] if content else []) + link_md + note_md
         content = "\n\n".join(parts)
 
         title = n.get('title') or (content[:40] + ('…' if len(content) > 40 else '')) or role.capitalize()
@@ -893,8 +908,8 @@ def import_conversation_tree():
             "content": content,
             "x": x,
             "y": y,
-            "width": 280 if image_url else 240,
-            "height": 300 if image_url else 200,  # room for the picture at the top
+            "width": 280 if (image_url or media_md) else 240,
+            "height": 320 if (image_url or media_md) else 200,  # room for the media
             "color": role_colors.get(role, "yellow"),
             "rotation": 0,
             "tags": [conv_tag, role],
@@ -2312,7 +2327,8 @@ function importConversationTree() {
                             const content = (msg.text || '').slice(0, 120) + (msg.text && msg.text.length > 120 ? '…' : '');
                             const ts = msg.ts || '';
                             const hasImg = !!(msg.images && msg.images.length);
-                            const hasFile = !!(msg.files && msg.files.length);
+                            const hasFile = !!((msg.files && msg.files.length) ||
+                                               (msg.meta && (msg.meta.video || msg.meta.audio)));
                             const mediaBadge = hasImg ? '🖼️' : (hasFile ? '🎬' : '');
                             html += `
                                 <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 4px; border-bottom:1px solid rgba(255,255,255,0.05);">
@@ -2368,6 +2384,8 @@ function importSingleMessage(cid, msgIdx, onDone) {
                 // next to the board's uploads so the imported pin actually shows it.
                 images: msg.images || [],
                 files: msg.files || [],
+                // Generated video/audio is recorded in meta, so carry it too.
+                meta: msg.meta || {},
                 title: (msg.text || '').slice(0, 40) + (msg.text && msg.text.length > 40 ? '…' : '') || 'Message',
                 created: msg.ts || msg.created || new Date().toISOString()
             };
