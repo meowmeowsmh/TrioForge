@@ -362,9 +362,11 @@ html.view-embed #topBarIcons {
 html.view-embed .top-bar .left {
     padding-left: 16px;
 }
-html.view-embed #topBarIcons > *:not(#fullscreenBtn):not(#weatherToggleBtn) {
+html.view-embed #topBarIcons > *:not(#fullscreenBtn):not(#weatherToggleBtn):not(#notesGraphBtn) {
     display: none !important;
 }
+/* The graph button only makes sense in the Notes view. */
+html.view-embed:not([data-view="notes"]) #notesGraphBtn { display: none !important; }
 @supports selector(:has(*)) {
     html.view-embed body:has(#toastContainer .toast) #topBarIcons {
         padding-right: 292px;   /* clears the card (max-width 280px + 12px gap) */
@@ -1813,6 +1815,7 @@ video.tf-video {
         <button class="clear-btn" id="setupBtn" onclick="checkSetup(true)" title="Setup — install missing local services/models" style="border-color:rgba(63,185,80,0.4); color:#3fb950;">🚀</button>
         <button class="clear-btn" id="integrityBtn" onclick="openIntegrity()" title="Integrity check — compare this app's files with its recorded baseline and scan for injected code" style="border-color:rgba(88,166,255,0.45); color:#58a6ff;">🛡️</button>
         <button class="clear-btn" id="themeBtn" onclick="openThemePicker()" title="Appearance — pick a theme for every page">🌗</button>
+        <button class="clear-btn" id="notesGraphBtn" onclick="openNotesGraph()" title="Knowledge Graph — how your notes connect (opens in the Notes view)" style="border-color:rgba(210,168,255,0.45); color:#d2a8ff;">🕸️</button>
         <button class="clear-btn" id="fullscreenBtn" onclick="toggleFullscreen()"
                 title="Full screen — stays on as you switch Chat, Notes and Cork Board"
                 aria-label="Toggle full screen" style="display:flex; align-items:center; justify-content:center;">
@@ -10022,10 +10025,19 @@ function openEmbeddedView(url, view) {
     // view switches so nothing the frame does can lose a half-typed prompt.
     if (typeof flushChatDraft === 'function') flushChatDraft();
     document.documentElement.classList.add('view-embed');   // hides chat-only chrome
+    document.documentElement.setAttribute('data-view', view);   // graph button: Notes only
     if (typeof hideScrollBtn === 'function') { hideScrollBtn(); }
     setActiveTab(view);
     try { localStorage.setItem('trio_last_view', view); } catch (err) {}
     return false;                          // stay in this document
+}
+
+// The knowledge graph is the Notes page's own modal, and the Notes view runs
+// inside the view frame, so the shell's 📊 button asks that frame to open it.
+function openNotesGraph() {
+    var frame = document.getElementById('viewFrame');
+    if (!frame || !frame.contentWindow) return;
+    try { frame.contentWindow.postMessage({ trioGraph: 'open' }, window.location.origin); } catch (e) {}
 }
 
 function showChatView() {
@@ -10042,6 +10054,7 @@ function showChatView() {
         }
     } catch (e) {}
     document.documentElement.classList.remove('view-embed');   // chat chrome back
+    document.documentElement.setAttribute('data-view', 'chat');
     if (typeof updateScrollBtn === 'function') { updateScrollBtn(); }
     setActiveTab('chat');
     try { localStorage.setItem('trio_last_view', 'chat'); } catch (err) {}

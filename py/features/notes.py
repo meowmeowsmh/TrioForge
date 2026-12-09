@@ -2097,7 +2097,9 @@ if (window.self !== window.top) document.documentElement.classList.add('embedded
 html.embedded #weatherWidget,
 /* Framed: fullscreen is the shell's job. Letting this page fullscreen the FRAME
    would cover the shell's tab bar, so the button is only shown standalone. */
-html.embedded #fsBtn { display: none !important; }</style>
+html.embedded #fsBtn { display: none !important; }
+/* Framed: the shell's own 📊 button opens the graph, so the editor copy is hidden. */
+html.embedded #graphViewBtn { display: none !important; }</style>
 <div class="app">
     <!-- Shown only while the sidebar is hidden (CSS :has) so the notes list can
          always be brought back, framed or standalone. -->
@@ -3006,7 +3008,15 @@ html.embedded #fsBtn { display: none !important; }</style>
         document.getElementById('graphContainer').innerHTML = '';
     }
 
-    document.getElementById('graphViewBtn').addEventListener('click', openGraphView);
+    var _graphBtn = document.getElementById('graphViewBtn');
+    if (_graphBtn) _graphBtn.addEventListener('click', openGraphView);
+
+    // The shell (templates/index.html) shows its own 📊 button while the Notes view
+    // is open and asks this page to open the graph, since the modal lives here.
+    window.addEventListener('message', function (ev) {
+        if (ev.origin !== window.location.origin) return;
+        if (ev.data && ev.data.trioGraph === 'open') openGraphView();
+    });
 
     // ─── BACKLINKS ──────────────────────────────────────
     function loadBacklinks(noteId) {
