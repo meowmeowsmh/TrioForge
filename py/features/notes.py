@@ -1160,35 +1160,33 @@ html.embedded:has(#sidebar.hidden) #sbShow { top: 12px; }   /* no top bar when f
 .note-item-sidebar {
     display:flex;
     align-items:center;
-    padding: 12px 16px;
+    padding: 8px 12px;
     cursor:grab;
     border-radius: 10px;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
     transition: background 0.2s;
-    gap: 10px;
+    gap: 6px;
     background: transparent;
     user-select: none;
-    min-height: 44px;
 }
 .note-item-sidebar:hover { background: rgba(255,255,255,0.05); }
 .note-item-sidebar.active { background: rgba(31,111,235,0.15); border: 1px solid rgba(31,111,235,0.3); }
 .note-item-sidebar.dragging { opacity: 0.4; }
 .note-item-sidebar.drag-over { border: 2px dashed #58a6ff; }
-.note-item-sidebar .pin-indicator { font-size: 13px; opacity: 0.5; margin-right: 2px; }
+.note-item-sidebar .pin-indicator { font-size: 12px; opacity: 0.5; margin-right: 2px; }
 .note-item-sidebar .title {
     flex:1;
-    font-size: 15px;
+    font-size: 14px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     color: #c9d1d9;
-    font-weight: 500;
 }
 .note-item-sidebar .tags-mini {
     font-size: 10px;
     color: #8b949e;
     margin-right: 4px;
-    max-width: 70px;
+    max-width: 64px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1198,10 +1196,10 @@ html.embedded:has(#sidebar.hidden) #sbShow { top: 12px; }   /* no top bar when f
 .note-item-sidebar .del {
     background: transparent;
     border: none;
-    font-size: 14px;
+    font-size: 13px;
     cursor: pointer;
     opacity: 0.4;
-    padding: 4px 6px;
+    padding: 0 4px;
     transition: opacity 0.2s, color 0.2s;
     border-radius: 4px;
 }
@@ -1212,15 +1210,15 @@ html.embedded:has(#sidebar.hidden) #sbShow { top: 12px; }   /* no top bar when f
 }
 .note-item-sidebar .del {
     color: #f85149;
-    font-size: 18px;
+    font-size: 16px;
 }
 .note-item-sidebar .del:hover {
     opacity: 1;
     background: rgba(248,81,73,0.15);
 }
 .note-item-sidebar .time {
-    font-size: 10px;
-    color: #8b949e;
+    font-size: 11px;
+    color: #b0b8c0;
     margin-right: 4px;
     white-space: nowrap;
 }
