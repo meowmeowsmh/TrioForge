@@ -1795,46 +1795,46 @@ html.embedded:has(#sidebar.hidden) #sbShow { top: 12px; }   /* no top bar when f
     background: rgba(28, 35, 51, 0.6);
     backdrop-filter: blur(8px);
     border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 14px;
-    padding: 22px 28px;
+    border-radius: 12px;
+    padding: 14px 18px;
     transition: 0.2s;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
     position:relative;
 }
 .notes-panel .note-item:hover { background: rgba(28, 35, 51, 0.8); }
 .notes-panel .note-item .note-title {
     font-weight: 600;
-    font-size: 18px;
-    margin-bottom: 8px;
+    font-size: 15px;
+    margin-bottom: 4px;
     color: #e6edf3;
 }
 .notes-panel .note-item .note-meta {
-    font-size: 12px;
+    font-size: 11px;
     color: #8b949e;
-    margin-bottom: 10px;
+    margin-bottom: 6px;
     display:flex;
-    gap: 12px;
+    gap: 10px;
     flex-wrap:wrap;
 }
 .notes-panel .note-item .note-meta .tag {
     background: rgba(255,255,255,0.06);
-    padding: 0 12px;
-    border-radius: 12px;
+    padding: 0 10px;
+    border-radius: 10px;
     color: #58a6ff;
 }
 .notes-panel .note-item .note-content {
-    font-size: 14px;
+    font-size: 13px;
     color: #8b949e;
     white-space: pre-wrap;
     word-wrap: break-word;
-    max-height: 140px;
+    max-height: 72px;
     overflow:hidden;
-    line-height: 1.7;
+    line-height: 1.5;
 }
 .notes-panel .note-item .note-actions {
-    margin-top: 14px;
+    margin-top: 10px;
     display: flex;
-    gap: 12px;
+    gap: 8px;
 }
 .notes-panel .note-item .note-actions button {
     background: rgba(255,255,255,0.05);
