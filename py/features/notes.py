@@ -12,7 +12,7 @@ import threading
 import uuid
 import re
 from datetime import datetime
-from flask import Blueprint, request, jsonify, render_template_string
+from flask import Blueprint, request, jsonify, render_template_string, make_response
 
 from common import (
     json_dumps,
@@ -657,7 +657,11 @@ def _page_html(html):
 
 @notes_bp.route('')
 def notes_page():
-    return render_template_string(_page_html(NOTES_HTML))
+    # No-store so a server-side change (grouping, card layout) shows on a normal
+    # refresh instead of the browser reusing a cached copy of the old page.
+    resp = make_response(render_template_string(_page_html(NOTES_HTML)))
+    resp.headers['Cache-Control'] = 'no-store, max-age=0'
+    return resp
 
 # ---------- API routes ----------
 @notes_bp.route('/api', methods=['GET'])
