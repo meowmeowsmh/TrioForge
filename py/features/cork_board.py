@@ -8,6 +8,7 @@
 # + WEATHER WIDGET integrated at top‑right corner (persistent across pages).
 
 import os
+import base64
 import logging
 import math
 import threading
@@ -788,6 +789,41 @@ def _normalize_timestamp(value, fallback):
 
 # Expects: {"conversation_id": "...", "nodes": [{"id","parent_id","role","content"}, ...]}
 # Re-importing the same conversation_id replaces its previous pins/threads (idempotent).
+def _save_imported_attachment(att):
+    """Copy an imported chat attachment into the board's own uploads.
+
+    The chat keeps attachments under json_configuration/attachments while the board
+    serves pictures from static/uploads/corkboard, so an imported pin needs its own
+    copy there or the picture renders as a broken link. Accepts either bare base64
+    or a data: URL. Returns the public URL, or None when there is nothing to write.
+    """
+    blob = (att or {}).get("b64") or ""
+    if not blob:
+        return None
+    blob = blob.strip()
+    if blob.startswith("data:") and "," in blob:
+        blob = blob.split(",", 1)[1]
+    if len(blob) > 40 * 1024 * 1024:      # don't buffer a monstrous video twice
+        return None
+    try:
+        raw = base64.b64decode(blob)
+    except Exception:
+        return None
+    name = (att or {}).get("name") or "attachment"
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if not ext:
+        mime = ((att or {}).get("mime") or "").lower()
+        ext = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif",
+               "image/webp": "webp", "video/mp4": "mp4",
+               "video/webm": "webm", "video/quicktime": "mov"}.get(mime, "bin")
+    upload_dir = root_path("static", "uploads", "corkboard")
+    os.makedirs(upload_dir, exist_ok=True)
+    unique = str(uuid.uuid4()) + "." + ext
+    with open(os.path.join(upload_dir, unique), "wb") as fh:
+        fh.write(raw)
+    return f"/static/uploads/corkboard/{unique}"
+
+
 @corkboard_bp.route('/api/import_conversation_tree', methods=['POST'])
 def import_conversation_tree():
     data = request.get_json() or {} or {}
@@ -817,6 +853,27 @@ def import_conversation_tree():
         id_map[node_id] = pin_id
         role = n.get('role', 'assistant')
         content = n.get('content', '')
+
+        # Carry the message's picture/video over: the chat keeps them in its own
+        # attachment store, so copy each one next to the board's uploads and
+        # reference it from the pin. Without this the import kept only the text and
+        # the picture in the chat message simply vanished from the pin.
+        image_url = None
+        filename = None
+        extra = []
+        for im in (n.get('images') or []):
+            url = _save_imported_attachment(im)
+            if url:
+                if not image_url:
+                    image_url, filename = url, (im.get('name') or None)
+                extra.append("![{}]({})".format(im.get('name') or 'image', url))
+        for f in (n.get('files') or []):
+            url = _save_imported_attachment(f)
+            if url:
+                extra.append("[📎 {}]({})".format(f.get('name') or 'file', url))
+        if extra:
+            content = (content + "\n\n" + "\n\n".join(extra)).strip()
+
         title = n.get('title') or (content[:40] + ('…' if len(content) > 40 else '')) or role.capitalize()
         x, y = layout.get(node_id, (0, 0))
         pin_data = {
@@ -831,6 +888,9 @@ def import_conversation_tree():
             "tags": [conv_tag, role],
             "type": "conversation_node",
         }
+        if image_url:
+            pin_data["image_url"] = image_url
+            pin_data["filename"] = filename or title
         pin_timestamp = _normalize_timestamp(n.get('created'), fallback=now)
         upsert_pin(pin_id, pin_data, pin_timestamp)
 
@@ -2239,11 +2299,15 @@ function importConversationTree() {
                             const role = msg.role || 'unknown';
                             const content = (msg.text || '').slice(0, 120) + (msg.text && msg.text.length > 120 ? '…' : '');
                             const ts = msg.ts || '';
+                            const hasImg = !!(msg.images && msg.images.length);
+                            const hasFile = !!(msg.files && msg.files.length);
+                            const mediaBadge = hasImg ? '🖼️' : (hasFile ? '🎬' : '');
                             html += `
                                 <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 4px; border-bottom:1px solid rgba(255,255,255,0.05);">
                                     <div style="flex:1; min-width:0; margin-right:8px;">
                                         <span style="font-weight:600; color:${role === 'user' ? '#58a6ff' : '#3fb950'};">${role}</span>
                                         <span style="font-size:12px; color:#8b949e; margin-left:6px;">${ts}</span>
+                                        ${mediaBadge ? `<span title="Has a picture/video — it will be imported" style="margin-left:6px;">${mediaBadge}</span>` : ''}
                                         <div style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${content}</div>
                                     </div>
                                     <button class="importMsgBtn" data-cid="${cid}" data-msgidx="${idx}" style="background:#6f42c1; border:none; padding:4px 12px; border-radius:6px; color:#fff; cursor:pointer; font-size:12px;">📌 Import</button>
@@ -2288,6 +2352,10 @@ function importSingleMessage(cid, msgIdx, onDone) {
                 parent_id: null,
                 role: msg.role || 'assistant',
                 content: msg.text || '',
+                // Keep the picture/video the message carried; the server saves it
+                // next to the board's uploads so the imported pin actually shows it.
+                images: msg.images || [],
+                files: msg.files || [],
                 title: (msg.text || '').slice(0, 40) + (msg.text && msg.text.length > 40 ? '…' : '') || 'Message',
                 created: msg.ts || msg.created || new Date().toISOString()
             };

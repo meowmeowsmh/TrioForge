@@ -3553,9 +3553,17 @@ def _conversation_payload(cid: str) -> dict:
     for m in get_messages(cid):
         entry = {"role": m.get("role"), "text": m.get("text", ""), "ts": m.get("ts", "")}
         if m.get("images"):
-            entry["images"] = [{"name": i.get("name"), "mime": i.get("mime")} for i in m["images"]]
+            # Carry the actual bytes (when reasonably sized) so an export/import
+            # round-trip keeps the pictures instead of only their file names.
+            entry["images"] = [
+                {"name": i.get("name"), "mime": i.get("mime"), "b64": i.get("b64")}
+                for i in m["images"] if i.get("b64")
+            ]
         if m.get("files"):
-            entry["files"] = [{"name": f.get("name"), "mime": f.get("mime")} for f in m["files"]]
+            entry["files"] = [
+                {"name": f.get("name"), "mime": f.get("mime"), "b64": f.get("b64")}
+                for f in m["files"] if f.get("b64")
+            ]
         if m.get("meta"):
             entry["meta"] = m["meta"]
         msgs.append(entry)
@@ -3668,7 +3676,11 @@ def import_conversations():
             text = m.get("text")
             if text is None:
                 text = m.get("content", "")
-            add_message(new_id, role, text or "")
+            # Only entries that actually carry bytes become attachments; older
+            # exports recorded just the name, and those must not create empty files.
+            imgs = [i for i in (m.get("images") or []) if i.get("b64")]
+            fls = [f for f in (m.get("files") or []) if f.get("b64")]
+            add_message(new_id, role, text or "", images=imgs, files=fls)
         imported.append({"id": new_id, "title": title, "messages": len(msgs)})
 
     if not imported:
