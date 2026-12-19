@@ -930,17 +930,36 @@ def _tell_server_to_shutdown(url: str) -> None:
     the voice agent running - otherwise "closed" only hides the window while a
     Python process and gigabytes of model stay resident. The server owns those
     services, so we POST /api/shutdown and let it tear everything down.
+
+    /api/shutdown is CSRF-protected, so the call needs the session cookie and the
+    token from /api/csrf first. Posting without them answered 403 FORBIDDEN and the
+    server (plus its models) kept running after the window had closed.
     """
     import json
     import ssl as _ssl
     import urllib.request
+    from http.cookiejar import CookieJar
     base = (url or "http://127.0.0.1:5003").rstrip("/")
     ctx = _ssl._create_unverified_context() if base.startswith("https://") else None
     try:
+        handlers = [urllib.request.HTTPCookieProcessor(CookieJar())]
+        if ctx is not None:
+            handlers.append(urllib.request.HTTPSHandler(context=ctx))
+        opener = urllib.request.build_opener(*handlers)
+
+        token = ""
+        try:
+            with opener.open(base + "/api/csrf", timeout=5) as resp:
+                token = (json.loads(resp.read().decode("utf-8")) or {}).get("token", "")
+        except Exception:
+            pass
+
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["X-CSRF-Token"] = token
         req = urllib.request.Request(
-            base + "/api/shutdown", data=b"{}",
-            headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=5, context=ctx) as resp:
+            base + "/api/shutdown", data=b"{}", headers=headers, method="POST")
+        with opener.open(req, timeout=5) as resp:
             resp.read(100)
         print("[window] told the server to shut down (closing the app stops its services).")
     except Exception as exc:
