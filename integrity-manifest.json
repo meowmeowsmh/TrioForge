@@ -16,7 +16,7 @@
   "install.ps1": "876d84adf86b6224ae24187f09335906a9db222bd71f47696276f84b3aa32250",
   "install.sh": "691e10977980d89f66d713e9dfd34fcb6f7b9614d671eef5e8f8085d51a4407c",
   "py/__init__.py": "c12d9140df7911d82384caa228fb187cebdcc1d63985fa43a3125692cb4bb7c6",
-  "py/app.py": "25cc8bf44a677252935cc833d30ef39a86f59049c10fa5d192eeedf3473625c3",
+  "py/app.py": "83bb4d15e8a5a781e3affee8788b8eb56b34bffd14442b08a0f47f8c73dd4ab7",
   "py/backup_store.py": "10273d03fcb721baadf32bf8cd324687d33ddf2c63b198efc6e1c81b139ab033",
   "py/comfyui_service.py": "ca95b117fa566c3eb6f9dc32af32ae23b0f544f00ca55f5a52989934d5f84050",
   "py/common.py": "5b36ac50a65880a4e22b81bd282fdf33c809176032555b6e340b0795a4d653a2",
@@ -66,6 +66,7 @@
   "py/tools/launcher_gui.py": "4c0bcb6ec236692d5a5b8be3972b4b68e2c59e81478d50b8d4ec613b874bfd2e",
   "py/tools/procutil.py": "e76efefbb03f70149d4b7579e30fd84a1f7e3aeb0929e57cf3d7f77767450a60",
   "py/tools/shortcuts.py": "7b35ee35bc5226d023cd01e2c2d6ba6a26011baaec89680af6db62f9fe54ce0b",
+  "py/tools/tray.py": "cc40f67259be7178f6fd16a1a1e68b709b103394fa706cedfb3a4ddb8d6e2da2",
   "py/tools/updater.py": "c5a959549febf2b058f50b0f8dda737d70e6880e2b230da6480f0c23e93b7a86",
   "py/tools/voice_agent.py": "215e68f026a8051a8dbf37acf8f9ad44e90e94fe85853992e9b8a69801cc767f",
   "py/tui/README.md": "1068276fc496725a86573c77f5884d7d7e46947e1867404cd22a470b65dfd44f",
@@ -122,6 +123,6 @@
   "templates/index.html": "f0ea85d0fcb08075b4af5043c20ef0d69661bf963a094ac654be020382677f59",
   "voice_agent.bat": "8333e5c79befc31b241a003e26bb7cf18a6123e0e3546b9e2ed9e681f0a8ae02"
  },
- "generated": "2026-12-10T03:28:03",
+ "generated": "2026-12-20T00:20:54",
  "note": ""
 }

@@ -7243,6 +7243,16 @@ if __name__ == '__main__':
         HOST = '0.0.0.0' if os.environ.get('TRIOFORGE_PASSWORD', '').strip() else '127.0.0.1'
     logger.info("Listening on %s:%d", HOST, PORT)
 
+    # System tray icon: TrioForge appears in the hidden-icons popup like Steam or
+    # NVIDIA, with Open / Quit on right-click. Best-effort: without a tray the app
+    # still runs normally.
+    try:
+        from tools.tray import start_tray
+        if start_tray(url):
+            logger.info("System tray icon enabled (right-click → Quit stops TrioForge).")
+    except Exception:
+        logger.debug("System tray icon not started", exc_info=True)
+
     # For production, use gunicorn or waitress instead of app.run.
     # Example: gunicorn -w 4 -b 0.0.0.0:%d app:app  (PORT)
     app.run(host=HOST, port=PORT, debug=False, use_reloader=False, ssl_context=ssl_context, threaded=True)
