@@ -283,6 +283,16 @@ def start_tray(url: str) -> bool:
     if sys.platform != "win32" or _Tray is None:
         return False
     tray = _Tray(url)
-    thread = threading.Thread(target=tray.run, name="tf-tray", daemon=True)
+
+    def _run_with_retry():
+        for attempt in range(1, 4):
+            try:
+                tray.run()
+                return                 # clean exit (WM_QUIT): nothing to retry
+            except Exception:
+                logger.exception("Tray icon loop failed (attempt %d).", attempt)
+                time.sleep(1.0)
+
+    thread = threading.Thread(target=_run_with_retry, name="tf-tray", daemon=True)
     thread.start()
     return True

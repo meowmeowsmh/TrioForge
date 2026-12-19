@@ -66,7 +66,7 @@
   "py/tools/launcher_gui.py": "4c0bcb6ec236692d5a5b8be3972b4b68e2c59e81478d50b8d4ec613b874bfd2e",
   "py/tools/procutil.py": "e76efefbb03f70149d4b7579e30fd84a1f7e3aeb0929e57cf3d7f77767450a60",
   "py/tools/shortcuts.py": "7b35ee35bc5226d023cd01e2c2d6ba6a26011baaec89680af6db62f9fe54ce0b",
-  "py/tools/tray.py": "cc40f67259be7178f6fd16a1a1e68b709b103394fa706cedfb3a4ddb8d6e2da2",
+  "py/tools/tray.py": "de4c22a857ebc98affd4b6faef3f06ec02b1e44f9fc2e72618c186b2b683b2a9",
   "py/tools/updater.py": "c5a959549febf2b058f50b0f8dda737d70e6880e2b230da6480f0c23e93b7a86",
   "py/tools/voice_agent.py": "215e68f026a8051a8dbf37acf8f9ad44e90e94fe85853992e9b8a69801cc767f",
   "py/tui/README.md": "1068276fc496725a86573c77f5884d7d7e46947e1867404cd22a470b65dfd44f",
@@ -123,6 +123,6 @@
   "templates/index.html": "f0ea85d0fcb08075b4af5043c20ef0d69661bf963a094ac654be020382677f59",
   "voice_agent.bat": "8333e5c79befc31b241a003e26bb7cf18a6123e0e3546b9e2ed9e681f0a8ae02"
  },
- "generated": "2026-12-20T00:20:54",
+ "generated": "2026-12-20T00:23:13",
  "note": ""
 }
