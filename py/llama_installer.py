@@ -180,27 +180,42 @@ def install_llamacpp(backend=None):
 
     try:
         os.makedirs(INSTALL_ROOT, exist_ok=True)
-        archive = os.path.join(INSTALL_ROOT, asset)
-        # Stream-download (large tarballs) to a temp file first.
-        tmp = archive + ".part"
-        _download(url, tmp)
-        os.replace(tmp, archive)
-
         extract_dir = os.path.join(INSTALL_ROOT, tag)
         if os.path.isdir(extract_dir):
             shutil.rmtree(extract_dir, ignore_errors=True)
         os.makedirs(extract_dir, exist_ok=True)
-        if asset.endswith(".zip"):
-            with zipfile.ZipFile(archive) as zf:
-                zf.extractall(extract_dir)
-        elif asset.endswith((".tar.gz", ".tgz")):
-            with tarfile.open(archive) as tf:
-                # filter="data" is unconditional: it is the safe extraction (no
-                # absolute paths, no "..", no device files) and the project's floor
-                # is 3.12, so the version branch that guarded it is gone.
-                tf.extractall(extract_dir, filter="data")
-        else:
-            return {"ok": False, "path": "", "error": "Unsupported archive type: {}".format(asset)}
+
+        # Windows CUDA builds ship WITHOUT the CUDA runtime: cublas64_12.dll,
+        # cublasLt64_12.dll and cudart64_12.dll live in a separate
+        # "cudart-llama-bin-win-cuda-<ver>-<arch>.zip". Extracting only the llama-
+        # zip gave a llama-server that dies at start with "cublas64_12.dll not
+        # found" - so the matching runtime has to land in the same folder.
+        archives = [asset]
+        if (platform.system() == "Windows" and (backend or "").lower() == "cuda"):
+            runtime = asset.replace("llama-{}-bin-".format(tag), "cudart-llama-bin-")
+            if runtime != asset and runtime in urls:
+                archives.append(runtime)
+
+        for arc_name in archives:
+            arc_url = urls.get(arc_name)
+            if not arc_url:
+                return {"ok": False, "path": "", "error": "No download URL for {}".format(arc_name)}
+            archive = os.path.join(INSTALL_ROOT, arc_name)
+            # Stream-download (large tarballs) to a temp file first.
+            tmp = archive + ".part"
+            _download(arc_url, tmp)
+            os.replace(tmp, archive)
+            if arc_name.endswith(".zip"):
+                with zipfile.ZipFile(archive) as zf:
+                    zf.extractall(extract_dir)
+            elif arc_name.endswith((".tar.gz", ".tgz")):
+                with tarfile.open(archive) as tf:
+                    # filter="data" is unconditional: it is the safe extraction (no
+                    # absolute paths, no "..", no device files) and the project's floor
+                    # is 3.12, so the version branch that guarded it is gone.
+                    tf.extractall(extract_dir, filter="data")
+            else:
+                return {"ok": False, "path": "", "error": "Unsupported archive type: {}".format(arc_name)}
 
         server = _find_llama_server(extract_dir)
         if not server:

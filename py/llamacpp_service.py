@@ -1032,6 +1032,94 @@ def _supports_flag(exe, flag):
     return supported
 
 
+_auto_update_running = threading.Event()
+_arch_update_tried = set()          # models for which an auto-update was already attempted
+
+
+def auto_update_running() -> bool:
+    """True while an automatic llama.cpp update + retry is in progress."""
+    return _auto_update_running.is_set()
+
+
+def _upgrade_llama_cpp() -> bool:
+    """Bring llama.cpp up to date; True when a newer build is now in use.
+
+    Tries `winget upgrade ggml.llamacpp` on Windows when the resolved binary is a
+    WinGet install (that is where most Windows users get llama.cpp, and its package
+    includes the CUDA runtime DLLs), then the in-app installer (the newest GitHub
+    release into tools/llama.cpp, CUDA runtime included).
+    """
+    try:
+        cfg = _config() or {}
+    except Exception:
+        cfg = {}
+    exe = _resolve_llama_server_exe(cfg.get("llama_server", ""))
+    before = _llama_build_version(exe)
+
+    if os.name == "nt" and "winget" in (exe or "").lower():
+        try:
+            _log("updating llama.cpp with winget (current build {}) ...".format(before or "?"))
+            subprocess.run(
+                ["winget", "upgrade", "--id", "ggml.llamacpp",
+                 "--accept-source-agreements", "--accept-package-agreements",
+                 "--disable-interactivity", "--silent"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=900,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            after_exe = _resolve_llama_server_exe(cfg.get("llama_server", ""))
+            after = _llama_build_version(after_exe)
+            if after > before:
+                _log("llama.cpp updated via winget: build {} -> {}".format(before, after))
+                return True
+            _log("winget reported nothing newer for llama.cpp (build {})".format(after or "?"))
+        except Exception as exc:        # noqa: BLE001 - an update is never fatal
+            _log("winget upgrade of llama.cpp failed: {}".format(exc))
+
+    try:
+        import llama_installer
+        _log("downloading the newest llama.cpp build ...")
+        res = llama_installer.install_llamacpp()
+        if res.get("ok"):
+            after_exe = _resolve_llama_server_exe("")
+            after = _llama_build_version(after_exe)
+            if after > before:
+                _log("llama.cpp downloaded: build {} -> {}".format(before, after))
+                return True
+            _log("the downloaded llama.cpp is not newer (build {}); not retrying".format(after or "?"))
+        else:
+            _log("llama.cpp download failed: {}".format(res.get("error")))
+    except Exception as exc:            # noqa: BLE001
+        _log("llama.cpp update failed: {}".format(exc))
+    return False
+
+
+def _auto_update_and_retry():
+    """After an 'unknown model architecture' failure: update llama.cpp and try once more."""
+    if _auto_update_running.is_set():
+        return
+    _auto_update_running.set()
+    try:
+        if not _upgrade_llama_cpp():
+            return
+        model = _running_model
+        ctx = _running_ctx
+        if not model:
+            return
+        try:
+            stop()
+        except Exception:
+            pass
+        _log("retrying the model load with the updated llama.cpp")
+        try:
+            st = start(model=model, ctx_size=ctx)
+            if not st.get("running"):
+                _log("retry after the llama.cpp update failed: {}".format(st.get("error")))
+        except Exception as exc:        # noqa: BLE001
+            _log("retry after the llama.cpp update failed: {}".format(exc))
+    finally:
+        _auto_update_running.clear()
+
+
 def _watch_for_load_crash(proc, log_offset, delay=20.0):
     """Notice a llama-server that dies while loading, and step the GPU footprint down.
 
@@ -1064,6 +1152,19 @@ def _watch_for_load_crash(proc, log_offset, delay=20.0):
             _log("llama-server exited during load with an allocation failure; "
                  "stepping the GPU footprint down for the next start")
             gpu_oom_recovery("failed to allocate: ErrorOutOfDeviceMemory")
+        if "unknown model architecture" in low:
+            # A new GGUF with an architecture this llama.cpp predates. Instead of
+            # making the user update it by hand, fetch the newest build and retry -
+            # but only once per model, so a model no build supports cannot loop.
+            model_key = _running_model or ""
+            if model_key in _arch_update_tried:
+                _log("the updated llama.cpp still does not know this model architecture; "
+                     "not retrying again - update llama.cpp manually")
+            else:
+                _arch_update_tried.add(model_key)
+                _log("llama-server exited during load: this llama.cpp build does not know "
+                     "the model architecture - updating llama.cpp and retrying automatically")
+                threading.Thread(target=_auto_update_and_retry, daemon=True).start()
     threading.Thread(target=_watch, daemon=True).start()
 
 

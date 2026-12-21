@@ -38,8 +38,8 @@
   "py/hardware.py": "d5deb04df9f9914c282b9fdf74aa38fa518f7b20f969249e98509feb910cd5f0",
   "py/https_guni_n_waitress.py": "de72f2e3c2f852269c57e668ae034b92f7b9c398a211f4fdf24b9056d4f06999",
   "py/llama_cpp.py": "1a2f1339acf99d6f38629c33d5a9b1e9627483412dadf5a698d491c41df8bec7",
-  "py/llama_installer.py": "6bb5f1b99fc51ee57b613e9669d0fadb1e7f8b6234e5028a23ae742a5d8102e6",
-  "py/llamacpp_service.py": "5ba3080dedbdbdc9c5ab3a44f1ec7293925d9407149176ad3d4070d790309ef6",
+  "py/llama_installer.py": "34ff27c954415f40e5867a2eb5bcd11e59dd6d951191a9e8a269ed58d928e352",
+  "py/llamacpp_service.py": "09d59969f9cfd942eaaeabb44e5e3980a2a01e95b52b036e52f08ebda7c1f968",
   "py/make_brand_assets.py": "2955585ca1cdde5313f37801a773313d9b1cbc96aea68e752aabb4e0852cffee",
   "py/make_pwa_icons.py": "6b519469d6fc152ba2b96567290f4e91f4ba16af95de5137dc3ea64c9af76fc9",
   "py/mcp_client.py": "6ded3ba6b5ca0e3640943b7b6f514ee97740d9f28c44082505a400080d2c70ab",
@@ -51,7 +51,7 @@
   "py/port_util.py": "1b5ef482907dfd6a9af216da522bb71b74c2bee66c8344f5d120b74e9781a59c",
   "py/proc_util.py": "e579829d6c84b5af08a117b81bc5d69083554a6a589dc8b71ecf3412908dd09f",
   "py/providers/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "py/providers/llm_providers.py": "eb330a3483347a5e723e7d5f8d5bc678ce10e713e1b917214b57faddddf465d8",
+  "py/providers/llm_providers.py": "75d67742cd1f8c657a312ed2ea43f2d90f04e4d0ba0e2940268c79ed27fcd69b",
   "py/python_support.py": "c5350837040736b1e509a0ddbda84a8dc0c68678265abd953c1dfca0cc5b5bde",
   "py/rag.py": "efd12fa967fc264245fc38f38a78759d45d5207a3aabb26cabf5e0672ddc5595",
   "py/setup_check.py": "759dd1bfcb2c7c391d407a1911592262f31972ace41b3607291298b3d67594c0",
@@ -123,6 +123,6 @@
   "templates/index.html": "f0ea85d0fcb08075b4af5043c20ef0d69661bf963a094ac654be020382677f59",
   "voice_agent.bat": "8333e5c79befc31b241a003e26bb7cf18a6123e0e3546b9e2ed9e681f0a8ae02"
  },
- "generated": "2026-12-21T16:26:46",
+ "generated": "2026-12-21T17:10:32",
  "note": ""
 }

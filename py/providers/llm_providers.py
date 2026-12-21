@@ -1053,6 +1053,14 @@ class LlamaCppProvider(LLMProvider):
                         return
                 except Exception:
                     pass
+                # An automatic llama.cpp update + retry after an unknown model
+                # architecture takes minutes; keep waiting while it is running.
+                try:
+                    import llamacpp_service as _lcs
+                    if time.time() > deadline - 2 and _lcs.auto_update_running():
+                        deadline = time.time() + 300
+                except Exception:
+                    pass
                 time.sleep(1)
             raise ConnectionError(
                 _llama_log_failure()
