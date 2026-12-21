@@ -790,6 +790,44 @@ def _close_quietly(resp) -> None:
         pass
 
 
+def _llama_log_failure() -> str:
+    """Explain the last llama-server load failure from logs/llamacpp.log.
+
+    llama-server exits before it serves anything when it cannot load the model, and
+    the only useful text is in its own log - the health poll just times out. Without
+    this the UI said only "did not become ready (model may still be loading)" while
+    the real cause was "unknown model architecture: 'muse-glimmer'" (an outdated
+    llama.cpp build).
+    """
+    try:
+        path = root_path("logs", "llamacpp.log")
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - 12000))
+            tail = fh.read().decode("utf-8", "replace")
+    except Exception:
+        return ""
+
+    lines = [ln.strip() for ln in tail.splitlines() if ln.strip()]
+    start = 0
+    for i, ln in enumerate(lines):            # only the latest launch matters
+        if "loading model" in ln.lower():
+            start = i
+    recent = lines[start:]
+
+    for ln in reversed(recent):
+        if "unknown model architecture" in ln.lower():
+            m = re.search(r"unknown model architecture:\s*'?([^'\s]+)", ln)
+            arch = " '{}'".format(m.group(1)) if m else ""
+            return ("this llama.cpp build does not know the model architecture{} — "
+                    "update llama.cpp (TrioForge → Setup, or `winget upgrade "
+                    "ggml.llamacpp`), then try again".format(arch))
+    for ln in reversed(recent):
+        if re.search(r"\b(error|failed)\b", ln, re.I):
+            return ln[:300]
+    return ""
+
+
 class LlamaCppProvider(LLMProvider):
     # Keep llama.cpp max_tokens conservative: sending a huge value (e.g. the
     # 65536 base default) makes some small/GGUF models return 400 Bad Request.
@@ -1017,8 +1055,9 @@ class LlamaCppProvider(LLMProvider):
                     pass
                 time.sleep(1)
             raise ConnectionError(
-                "llama.cpp server did not become ready (model may still be loading). "
-                "Check the Logs > Server tab or start it manually."
+                _llama_log_failure()
+                or ("llama.cpp server did not become ready (model may still be loading). "
+                    "Check the Logs > Server tab or start it manually.")
             )
         try:
             requests.get(self.server_url, timeout=2)

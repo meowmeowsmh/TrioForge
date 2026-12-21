@@ -360,6 +360,36 @@ def resolve_model(value):
     return p
 
 
+def _llama_build_version(exe):
+    """Build number of a llama-server binary (b13494 / build 13494 -> 13494), or 0.
+
+    Read from the install path first (tools/llama.cpp/b13563/...), otherwise ask
+    the binary: `llama-server --version` prints "version: b13563 (hash)" or
+    "version: 1.2.0-dev (build 13494, commit ...)". The number is what lets the
+    resolver pick the newest build instead of whichever path happened to be
+    listed first - a stale WinGet copy used to shadow a newer build, and every
+    model with a new architecture failed with "unknown model architecture".
+    """
+    try:
+        parts = os.path.abspath(exe).replace("\\", "/").split("/")
+        for part in parts:
+            m = re.fullmatch(r"b(\d+)", part)
+            if m:
+                return int(m.group(1))
+    except Exception:
+        pass
+    try:
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True,
+                             timeout=8)
+        text = (out.stdout or "") + "\n" + (out.stderr or "")
+        m = re.search(r"build\s+(\d+)", text) or re.search(r"version:\s*b?(\d+)", text)
+        if m:
+            return int(m.group(1))
+    except Exception:
+        pass
+    return 0
+
+
 def _resolve_llama_server_exe(value):
     """Resolve the llama-server executable portably (Windows, Linux, WSL, Docker).
 
@@ -429,9 +459,23 @@ def _resolve_llama_server_exe(value):
     tools_root = root_path("tools", "llama.cpp")
     cands.extend(glob.glob(os.path.join(tools_root, "**", "llama-server"), recursive=True))
     cands.extend(glob.glob(os.path.join(tools_root, "**", "llama-server.exe"), recursive=True))
+    # Newest build wins, not the first path found. A WinGet llama.cpp that is
+    # months old sits before tools/llama.cpp in the list and cannot load a model
+    # whose architecture was added after it was built.
+    seen = set()
+    best, best_ver = "", -1
     for c in cands:
-        if os.path.isfile(c):
-            return c
+        if not os.path.isfile(c):
+            continue
+        key = os.path.normcase(os.path.abspath(c))
+        if key in seen:
+            continue
+        seen.add(key)
+        ver = _llama_build_version(c)
+        if ver > best_ver:
+            best, best_ver = c, ver
+    if best:
+        return best
 
     # Last resort: the original path, so the caller reports a clear, specific error.
     return p

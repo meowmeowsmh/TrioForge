@@ -12,6 +12,7 @@
 
 import os
 import platform
+import re
 import shutil
 import tarfile
 import urllib.request
@@ -133,9 +134,15 @@ def find_installed():
     """Return the llama-server path already installed under tools/llama.cpp, or None."""
     if not os.path.isdir(INSTALL_ROOT):
         return None
-    # Latest extraction dir first (tags sort reverse by version-ish).
+    # Latest extraction dir first. Compare the build NUMBER, not the folder name:
+    # "b9999" sorts above "b11558" as a string, so a text sort would keep using an
+    # older build once the tag crossed 10000.
+    def _key(name):
+        m = re.fullmatch(r"b?(\d+)", name)
+        return (int(m.group(1)) if m else -1, name)
+
     releases = [d for d in os.listdir(INSTALL_ROOT) if os.path.isdir(os.path.join(INSTALL_ROOT, d))]
-    for rel in sorted(releases, reverse=True):
+    for rel in sorted(releases, key=_key, reverse=True):
         p = _find_llama_server(os.path.join(INSTALL_ROOT, rel))
         if p:
             return p
