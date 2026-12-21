@@ -57,7 +57,7 @@
   "py/setup_check.py": "759dd1bfcb2c7c391d407a1911592262f31972ace41b3607291298b3d67594c0",
   "py/skills_loader.py": "b23ae52b2daab7c5294a51ef3abf1ede22c7bb3a262c2a808169a2a28567db99",
   "py/tools/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "py/tools/app_window.py": "534cfae80a6880093824b7ecee57bbe2f69b86d11bbfcff87ef3e4d9422ab1e3",
+  "py/tools/app_window.py": "87c9a5119b92206c17b57ccfb8282cc7d32792ae5d459f198cb9cab46a727e1f",
   "py/tools/autostart.py": "fc62439bf7f7b97f790268836f216128f7b6fcaf148d9e9fddd81958b9f44fde",
   "py/tools/browser_picker.py": "a77ec789f9194dcdc64ab783857c8e757f2b101a9cc9df9325105186df9b30b7",
   "py/tools/ensure_deps.py": "b865e67ec5bc9aba83b79039449ab339d6842c03f709959f00ea1e4ce0ed40d9",
@@ -66,7 +66,7 @@
   "py/tools/launcher_gui.py": "4c0bcb6ec236692d5a5b8be3972b4b68e2c59e81478d50b8d4ec613b874bfd2e",
   "py/tools/procutil.py": "e76efefbb03f70149d4b7579e30fd84a1f7e3aeb0929e57cf3d7f77767450a60",
   "py/tools/shortcuts.py": "7b35ee35bc5226d023cd01e2c2d6ba6a26011baaec89680af6db62f9fe54ce0b",
-  "py/tools/tray.py": "de4c22a857ebc98affd4b6faef3f06ec02b1e44f9fc2e72618c186b2b683b2a9",
+  "py/tools/tray.py": "c607160b1edf119df8453cea143805e8a075a07a432fcb21887365ba3c64682f",
   "py/tools/updater.py": "c5a959549febf2b058f50b0f8dda737d70e6880e2b230da6480f0c23e93b7a86",
   "py/tools/voice_agent.py": "215e68f026a8051a8dbf37acf8f9ad44e90e94fe85853992e9b8a69801cc767f",
   "py/tui/README.md": "1068276fc496725a86573c77f5884d7d7e46947e1867404cd22a470b65dfd44f",
@@ -123,6 +123,6 @@
   "templates/index.html": "f0ea85d0fcb08075b4af5043c20ef0d69661bf963a094ac654be020382677f59",
   "voice_agent.bat": "8333e5c79befc31b241a003e26bb7cf18a6123e0e3546b9e2ed9e681f0a8ae02"
  },
- "generated": "2026-12-20T00:25:59",
+ "generated": "2026-12-21T13:31:12",
  "note": ""
 }

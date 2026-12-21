@@ -198,7 +198,43 @@ if sys.platform == "win32":
         def _quit(self):
             self._remove_icon()
             logger.info("Quit requested from the tray icon.")
+            self._close_app_window()
             os._exit(0)
+
+        def _close_app_window(self):
+            """Close the desktop app window too, so Quit stops the whole app.
+
+            The window writes its pid to %LOCALAPPDATA%/TrioForge/app_window.pid.
+            Without this, quitting from the tray killed the server but left the
+            window showing a dead page. Only a TrioForge/python process is touched
+            (a stale pid may have been recycled) and never this process.
+            """
+            try:
+                base = os.environ.get("LOCALAPPDATA")
+                if not base:
+                    return
+                pid_file = os.path.join(base, "TrioForge", "app_window.pid")
+                if not os.path.isfile(pid_file):
+                    return
+                with open(pid_file, "r", encoding="utf-8") as fh:
+                    parts = fh.read().split()
+                if not parts:
+                    return
+                pid = int(parts[0])
+                if pid == os.getpid():
+                    return
+                try:
+                    import psutil
+                    proc = psutil.Process(pid)
+                except Exception:
+                    return
+                name = (proc.name() or "").lower()
+                if "trio" not in name and "python" not in name:
+                    return
+                proc.terminate()
+                logger.info("Closed the app window (pid %d).", pid)
+            except Exception:
+                logger.debug("Could not close the app window", exc_info=True)
 
         def _build_menu(self):
             self.hmenu = self.user32.CreatePopupMenu()

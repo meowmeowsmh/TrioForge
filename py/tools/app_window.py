@@ -1332,17 +1332,16 @@ def main() -> int:
         except Exception:
             print("Could not start the window: {}: {}".format(type(exc).__name__, exc))
             return 4
-    # Closing the window ends the session - but ONLY for a server THIS window started.
-    # If one was already running when we opened (server_child is None), it belongs to
-    # somebody else: the browser path (start-web), the control panel, or another
-    # window. Tearing that down killed the server out from under whoever was using it
-    # (the recurring "web vs WebView2" conflict).
+    # Closing the window ends the app - on Windows, Linux and macOS alike. The
+    # server is usually started by the launcher before this window opens, so
+    # server_child is None here; requiring ownership is what left a headless
+    # server, its system-tray icon and its loaded models running after the user
+    # closed TrioForge's window. Always ask the server to stop, then make sure
+    # nothing of what this window started is left behind.
+    _tell_server_to_shutdown(url)
     if server_child is not None:
-        _tell_server_to_shutdown(url)
         _stop_child(server_child)
-        kill_port_owner(args.port)
-    else:
-        print("[window] leaving the already-running server alone (this window did not start it)")
+    kill_port_owner(args.port)
     return 0
 
 
