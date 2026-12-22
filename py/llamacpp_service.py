@@ -1660,6 +1660,27 @@ def touch() -> None:
     _last_used = time.time()
 
 
+def _server_busy() -> bool:
+    """True when llama-server is mid-request, so the idle watchdog must not unload it.
+
+    A long answer on a slow GPU+CPU split model outlives the 5-minute idle window:
+    `_last_used` is only refreshed when a request STARTS, so the watchdog unloaded the
+    model (and killed the generation) while it was still writing tokens. /slots
+    reports is_processing per slot.
+    """
+    try:
+        import requests
+        base = server_url().rsplit("/v1", 1)[0]
+        r = requests.get(base + "/slots", timeout=2)
+        if r.status_code == 200:
+            for s in (r.json() or []):
+                if s.get("is_processing") or s.get("state") == "processing":
+                    return True
+    except Exception:
+        pass
+    return False
+
+
 def _idle_watchdog() -> None:
     """Unload the model after a period without use, so memory comes back.
 
@@ -1682,6 +1703,9 @@ def _idle_watchdog() -> None:
             running = _process is not None and _process.poll() is None
             idle_for = time.time() - _last_used
         if running and idle_for > limit:
+            if _server_busy():
+                touch()
+                continue
             name = os.path.basename(_running_model or "model")
             stop()
             _log("unloaded {} after {:.0f} minutes idle - memory freed".format(

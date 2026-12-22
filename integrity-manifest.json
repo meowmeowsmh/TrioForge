@@ -39,7 +39,7 @@
   "py/https_guni_n_waitress.py": "de72f2e3c2f852269c57e668ae034b92f7b9c398a211f4fdf24b9056d4f06999",
   "py/llama_cpp.py": "1a2f1339acf99d6f38629c33d5a9b1e9627483412dadf5a698d491c41df8bec7",
   "py/llama_installer.py": "34ff27c954415f40e5867a2eb5bcd11e59dd6d951191a9e8a269ed58d928e352",
-  "py/llamacpp_service.py": "09d59969f9cfd942eaaeabb44e5e3980a2a01e95b52b036e52f08ebda7c1f968",
+  "py/llamacpp_service.py": "4b790a5585258d7166f4da7828fd6d6aaf5bc58e144edc4b50c6fae7dd2f8a0b",
   "py/make_brand_assets.py": "2955585ca1cdde5313f37801a773313d9b1cbc96aea68e752aabb4e0852cffee",
   "py/make_pwa_icons.py": "6b519469d6fc152ba2b96567290f4e91f4ba16af95de5137dc3ea64c9af76fc9",
   "py/mcp_client.py": "6ded3ba6b5ca0e3640943b7b6f514ee97740d9f28c44082505a400080d2c70ab",
@@ -123,6 +123,6 @@
   "templates/index.html": "f0ea85d0fcb08075b4af5043c20ef0d69661bf963a094ac654be020382677f59",
   "voice_agent.bat": "8333e5c79befc31b241a003e26bb7cf18a6123e0e3546b9e2ed9e681f0a8ae02"
  },
- "generated": "2026-12-21T17:10:32",
+ "generated": "2026-12-22T12:45:28",
  "note": ""
 }
