@@ -976,11 +976,11 @@ def _search(ctx, arg: str) -> None:
 def _fullfs(ctx, arg: str) -> None:
     """/fullfs [on|off] — whether the file tools may reach the whole machine.
 
-    Off (the default) confines view/grep/glob/ls/write/edit/bash to the folder
-    forge was started in, so an over-eager model cannot silently read .env,
-    ~/.ssh or credentials elsewhere on the disk. On removes that guard: every
-    file tool reaches any path on C:, D:, ... Turn it on when you trust the
-    model to edit a project OUTSIDE the workspace (e.g. D:\\calculator_html).
+    Off (the default) confines view/grep/glob/ls/write/edit/bash to the working
+    folder plus any folder the user explicitly names in a message, so an
+    over-eager model cannot silently read .env, ~/.ssh or credentials elsewhere
+    on the disk. On removes that guard: every file tool reaches any path on
+    C:, D:, ... Turn it on when you trust the model with the whole machine.
     """
     from . import providers, tools
 

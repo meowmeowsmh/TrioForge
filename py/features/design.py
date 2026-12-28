@@ -39,7 +39,8 @@ DESIGNS_DIR = root_path("static", "uploads", "generated", "designs")
 DESIGN_MAX_TOKENS = 65536
 
 # Providers whose design output should badge as ☁️ API rather than 🖥️ Local.
-_API_KINDS = {"deepseek", "groq", "claude", "gemini", "openrouter", "huggingface"}
+_API_KINDS = {"deepseek", "groq", "claude", "gemini", "openrouter", "huggingface",
+              "cerebras", "nvidia", "requesty", "tokenhub", "alibaba"}
 
 # Live run sessions: a Python project can be executed in the studio and driven
 # line-by-line from the browser, so a tic-tac-toe game is actually playable rather

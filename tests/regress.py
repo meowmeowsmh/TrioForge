@@ -4933,6 +4933,110 @@ def test_fullfs_toggle() -> None:
 
 
 # ---------------------------------------------------------------------------
+# A TUI prompt naming a project on another drive (D:\calculator_html) used to
+# leave every file tool confined to the launch folder (often C:\Users\me): the
+# model retried view/bash on the named path, got "outside the working
+# directory" each time, and answered late. The prompt's own path must become
+# the workspace (while the old folder stays readable).
+# ---------------------------------------------------------------------------
+def test_tui_workspace_follows_prompt_path() -> None:
+    _title("a TUI prompt naming another project adopts that folder")
+    import os
+    import shutil
+    import sys
+    import tempfile
+
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / "py"))
+    from tui import agent as A, tools
+    from tui.session import Session
+
+    before_cwd = os.getcwd()
+    before_root = tools.WORKSPACE_ROOT
+    before_roots = list(tools._ALLOWED_ROOTS)
+    before_full = tools.ALLOW_FULL_FS
+    tmp = tempfile.mkdtemp(prefix="forge-ws-")
+    start = Path(tmp) / "start"
+    project = Path(tmp) / "my project"
+    other = Path(tmp) / "other project"
+    agent_target = Path(tmp) / "agent target"
+    for d in (start, project, other, agent_target):
+        d.mkdir()
+    page = project / "index.html"
+    page.write_text("<h1>hi</h1>", encoding="utf-8")
+    try:
+        os.chdir(start)
+        tools.WORKSPACE_ROOT = os.path.realpath(start)
+        tools._ALLOWED_ROOTS[:] = [os.path.realpath(start)]
+        tools.set_full_fs(False)
+        assert "outside the working directory" in tools._confined(page)
+
+        # Unquoted path with spaces, then prose. Longest-first parsing must not
+        # stop at "...\my" just because that shorter folder also exists.
+        (Path(tmp) / "my").mkdir()
+        got = tools.adopt_workspace_from_text(
+            f"Please improve {project} can you make it nicer?")
+        assert got and os.path.realpath(got) == os.path.realpath(project), got
+        assert os.path.realpath(os.getcwd()) == os.path.realpath(project)
+        assert tools._confined(page) is None
+        assert tools._confined(other / "still-private.txt")
+        # the folder forge started in remains readable for follow-up turns
+        assert tools._confined(start / "note.txt") is None
+
+        # Quoted path with a space, followed by punctuation/prose.
+        got = tools.adopt_workspace_from_text(f'work in "{other}", please')
+        assert got and os.path.realpath(got) == os.path.realpath(other), got
+        assert tools._confined(other / "x.txt") is None
+
+        # A citation from the TUI rules ("path/file.py:12") still finds the file.
+        cited = tools.existing_paths_in(f"see {page}:12")
+        assert [os.path.realpath(p) for p in cited] == [
+            os.path.realpath(page)], cited
+        # URLs and ordinary slashes must not be mistaken for workspace paths.
+        assert tools.existing_paths_in(
+            "open https://example.com/a/b and a/b") == []
+
+        # Turning full access on already opens everything: no cwd surprise.
+        here = os.getcwd()
+        tools.set_full_fs(True)
+        assert tools.adopt_workspace_from_text(f"work in {start}") is None
+        assert os.getcwd() == here
+        tools.set_full_fs(False)
+
+        # End to end: the agent adopts the folder BEFORE building the system
+        # prompt and emits a workspace event the TUI shows.
+        seen = {}
+
+        class _Backend:
+            model = "fake"
+            where = "local"
+            tools: list = []
+
+            def stream(self, messages):
+                seen["messages"] = messages
+                yield "content", "done"
+                yield "finish", "stop"
+
+        events = []
+        sess = Session(model="f", where="local", system="")
+        sess.add_user(f"improve {agent_target} please")
+        ag = A.Agent(_Backend(), sess, use_tools=True, native_tools=False,
+                     adopt_workspace=True)
+        ag.turn(lambda kind, payload: events.append((kind, payload)))
+        assert any(kind == "workspace" for kind, _ in events), events
+        assert os.path.realpath(os.getcwd()) == os.path.realpath(agent_target)
+        assert os.path.realpath(agent_target) in seen["messages"][0]["content"], \
+            "the system prompt still showed the old cwd"
+    finally:
+        os.chdir(before_cwd)
+        tools.WORKSPACE_ROOT = before_root
+        tools._ALLOWED_ROOTS[:] = before_roots
+        tools.set_full_fs(before_full)
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("  prompt path -> workspace, old root kept, cite/URL edge cases -> OK")
+
+
+# ---------------------------------------------------------------------------
 # /kvq lowers llama.cpp's KV-cache precision, which is the cheapest RAM saving
 # on a split GPU+CPU load. q4_0 < q5_0 < q8_0 < f16 in RAM, f16 is full quality.
 # ---------------------------------------------------------------------------
@@ -5243,6 +5347,7 @@ def main() -> int:
              test_turn_stats_footer,
              test_model_card_endpoint,
              test_fullfs_toggle,
+             test_tui_workspace_follows_prompt_path,
              test_kvq_command,
              test_llama_installer_picks_binary_not_cudart,
              test_base_model_detection,

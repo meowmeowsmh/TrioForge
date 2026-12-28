@@ -6,7 +6,7 @@
 
 ![A chat answer imported onto the corkboard as a pin, rewritten by the local model, then linked to another pin](demo.gif)
 
-**What it does** — local + API models (Ollama, llama.cpp, Groq, DeepSeek, Claude, Gemini, OpenRouter), connectors that let the agent read your Gmail, Google Calendar and Obsidian notes, a plugins/skills/MCP system, a file-editing coding agent with a live diff panel, a **full-screen terminal client (`trioforge`)** with its own agent and file tools, full-text search over every message, export/import, local voice-to-voice, document chat (RAG), image/video generation — on Windows / macOS / Linux / WSL / Docker, installable on your phone.
+**What it does** — local + API models (Ollama, llama.cpp, Groq, DeepSeek, Claude, Gemini, OpenRouter, and the free-tier providers Cerebras, NVIDIA NIM, Requesty, Tencent TokenHub and Alibaba Model Studio), connectors that let the agent read your Gmail, Google Calendar and Obsidian notes, a plugins/skills/MCP system, a file-editing coding agent with a live diff panel, a **full-screen terminal client (`trioforge`)** with its own agent and file tools, full-text search over every message, export/import, local voice-to-voice, document chat (RAG), image/video generation — on Windows / macOS / Linux / WSL / Docker, installable on your phone.
 
 **How it opens** — double-click **`TrioForge-Web.bat`** (Windows) or run **`./run.sh`** (Linux/macOS/WSL): the server starts hidden and the app opens in your browser. Add **`--window`** for a real window of its own. There is **no `.exe` to download** — it's the repo (or Docker), so nothing to install and no SmartScreen dialog.
 
@@ -599,7 +599,7 @@ The reply cap takes effect on the very next message; the context window applies 
 
 ## ✨ Features
 
-- **Chat & models** — Ollama, llama.cpp, Groq, DeepSeek, Claude, Gemini, OpenRouter (one key → hundreds of models); multi-modal vision, file/image/PDF upload, persistent auto-save, personas, per-provider API keys, a local-vs-API badge, classified errors. **Vision per provider:** Claude, Gemini, OpenRouter and DeepSeek (`deepseek-flash` / `DeepSeek-V4-Flash-Vision-Exp`) read images — `deepseek-v4-pro` is text-only.
+- **Chat & models** — Ollama, llama.cpp, Groq, DeepSeek, Claude, Gemini, OpenRouter (one key → hundreds of models), plus free-tier OpenAI-compatible providers **Cerebras, NVIDIA NIM, Requesty, Tencent TokenHub (Singapore node) and Alibaba Model Studio** — press the **🆓** button in the toolbar for the free-quota guide; multi-modal vision, file/image/PDF upload, persistent auto-save, personas, per-provider API keys, a local-vs-API badge, classified errors. **Vision per provider:** Claude, Gemini, OpenRouter and DeepSeek (`deepseek-flash` / `DeepSeek-V4-Flash-Vision-Exp`) read images — `deepseek-v4-pro` is text-only.
 - **Agent & tools** — a folder-scoped coding agent (`list/search/read/write/edit/run` + `web_search`, up to 30 round-trips, and the last one always produces an answer) with a live diff panel, optional full computer access, multi-agent (6 models) and A/B compare.
 - **Knowledge** — Obsidian-style **Notes**, a **Corkboard** knowledge graph, document chat (RAG) over PDF/Word/Markdown/code.
 - **Media** — image/video/audio generation (OpenRouter / Gemini / ComfyUI), video/audio → text, local voice-to-voice.
@@ -695,7 +695,7 @@ All optional environment variables; the app works out of the box.
 | `LLAMA_SERVER` | Explicit llama-server path | *(auto)* |
 | `LLAMA_HOST` / `LLAMA_PORT` | llama-server host (set for Docker remote mode) / port | `127.0.0.1` / `8080` |
 | `OLLAMA_BASE_URL` | Ollama server | `http://127.0.0.1:11434` |
-| `GROQ_API_KEY` `DEEPSEEK_API_KEY` `ANTHROPIC_API_KEY` `OPENROUTER_API_KEY` `GEMINI_API_KEY` | Provider keys (also settable in the UI) | *(unset)* |
+| `GROQ_API_KEY` `DEEPSEEK_API_KEY` `ANTHROPIC_API_KEY` `OPENROUTER_API_KEY` `GEMINI_API_KEY` `CEREBRAS_API_KEY` `NVIDIA_API_KEY` `REQUESTY_API_KEY` `TOKENHUB_API_KEY` `DASHSCOPE_API_KEY` | Provider keys (also settable in the UI) | *(unset)* |
 | `COMFYUI_URL` / `COMFYUI_INSTALL` | ComfyUI URL / explicit install path | `:8188` / *(auto)* |
 | `COMFYUI_EXTRA_MODEL_PATHS` / `TRIOFORGE_AUTO_MODELS` | ComfyUI Desktop model-paths YAML (auto-found) / download missing models without ComfyUI Manager | *(auto)* / `0` |
 | `TRIOFORGE_COMFYUI_CACHE` | `ram` keeps models loaded between runs — reproducible seeds, but the RAM stays used | *(unset: unload each run)* |

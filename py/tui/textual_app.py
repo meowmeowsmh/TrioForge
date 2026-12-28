@@ -1405,7 +1405,8 @@ class ForgeApp(App):
         pool always wins over this default.
         """
         for name in ("deepseek", "claude", "groq", "gemini", "openrouter",
-                     "huggingface"):
+                     "huggingface", "cerebras", "nvidia", "requesty",
+                     "tokenhub", "alibaba"):
             entry = self.cfg.providers.get(name, {})
             if providers.resolve(entry.get("api_key", "")) and entry.get("base_url"):
                 model = (entry.get("models") or [""])[0]
@@ -2091,6 +2092,11 @@ class ForgeApp(App):
         elif kind == "tool_end":
             ui(self._finish_tool_card, payload["name"], payload["output"],
                payload.get("denied", False))
+        elif kind == "workspace":
+            ui(self._add_meta,
+               f"📁 workspace → {payload['path']}  "
+               "(the path named in your message)")
+            ui(self._refresh)
 
     async def _agent_text(self, backend, task: str, state, use_tools: bool = True) -> str:
         """A full agent turn against ``backend``, by its text.
@@ -2349,6 +2355,14 @@ class ForgeApp(App):
             await self._finish_tool_card(payload["name"], payload["output"],
                                          payload.get("denied", False))
             self._set_mood("thinking")
+        elif kind == "workspace":
+            # The user typed a project path from another drive. Say so plainly:
+            # the transcript used to show only the errors the old confinement
+            # caused, never why the tools suddenly could reach that folder.
+            self._add_meta(
+                f"📁 workspace → {payload['path']}  "
+                "(the path named in your message)")
+            self._refresh()
         elif kind == "stall":
             # The loop caught the model reading without acting and told it to
             # stop. Say so, so a stall reads as a stall and not as "thinking".
@@ -2384,6 +2398,7 @@ class ForgeApp(App):
                     native_tools=agent_mod.supports_native_tools(backend),
                     approve=self._approve_blocking,
                     persist=lambda: providers.save(self.cfg),
+                    adopt_workspace=True,
                 )
                 result["turn"] = ag.turn(
                     on_event, should_stop=self._stop.is_set)

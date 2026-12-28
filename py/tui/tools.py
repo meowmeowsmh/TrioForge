@@ -70,6 +70,170 @@ WORKSPACE_ROOT = os.path.realpath(os.environ.get("TRIOFORGE_WORKSPACE") or os.ge
 ALLOW_FULL_FS = os.environ.get("TRIOFORGE_ALLOW_FULL_FS", "").strip().lower() in (
     "1", "true", "yes", "on")
 
+# The launch folder plus any folder the user has explicitly named in a prompt.
+# The active workspace can move to a project the user names ("D:\proj ..."), but
+# an earlier root stays readable: switching must never turn paths the user just
+# talked about back into "outside the working directory" errors.
+_ALLOWED_ROOTS = [WORKSPACE_ROOT]
+
+
+def _norm_root(path) -> str:
+    return os.path.realpath(os.path.expanduser(str(path)))
+
+
+def _within(real: str, root: str) -> bool:
+    """Prefix test with Windows' case-insensitive paths handled."""
+    if os.name == "nt":
+        real, root = os.path.normcase(real), os.path.normcase(root)
+    prefix = root if root.endswith(os.sep) else root + os.sep
+    return real == root or real.startswith(prefix)
+
+
+def _remember_root(path) -> str:
+    real = _norm_root(path)
+    if real not in _ALLOWED_ROOTS:
+        _ALLOWED_ROOTS.append(real)
+    return real
+
+
+def allowed_roots() -> tuple[str, ...]:
+    """Every folder the file tools may currently reach."""
+    return tuple(_ALLOWED_ROOTS)
+
+
+def current_workspace() -> str:
+    """The folder relative paths resolve against."""
+    return WORKSPACE_ROOT
+
+
+def set_workspace(path: str, *, remember: bool = True) -> str:
+    """Make ``path`` (or the file's folder) the workspace, keeping old roots.
+
+    Used both for an explicit switch and when a prompt names a project on
+    another drive. Raises ``NotADirectoryError`` when the folder is missing.
+    """
+    p = Path(os.path.expanduser(str(path or "")))
+    if not p.is_absolute():
+        p = Path.cwd() / p
+    real = os.path.realpath(p)
+    if os.path.isfile(real):
+        real = os.path.dirname(real)
+    if not os.path.isdir(real):
+        raise NotADirectoryError(real)
+    global WORKSPACE_ROOT
+    os.chdir(real)
+    WORKSPACE_ROOT = real
+    if remember:
+        _remember_root(real)
+    return real
+
+
+# A user paste like "D:\calculator_html can you fix this page?" used to leave the
+# whole turn confined to whatever folder `forge` happened to start in. The model
+# then retried view/bash on the named path over and over, producing a wall of
+# "outside the working directory" tool errors before its answer. These patterns
+# find existing paths the user actually typed (Windows drive / UNC, ~, or a
+# POSIX absolute path) so the TUI can adopt the named project instead.
+_PATH_HINTS = (
+    re.compile(r"(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/])"),                 # D:\ / D:/
+    re.compile(r"(?<![A-Za-z0-9_\\])(?:\\\\[^\\/\s]+[\\/][^\\/\s]+)"), # \\server\share
+    re.compile(r"(?<![\w:/~])(?:~[\\/])"),                              # ~/proj
+    re.compile(r"(?<![\w:/.])(?:/)"),                                   # /home/proj
+)
+_TRAILING_PUNCT = ".,;:!?)]}>\"'`"
+# The TUI's own rules tell the model to cite "path/to/file.py:123"; a pasted
+# citation must still identify the file.
+_LINE_SUFFIX = re.compile(r"(?::\d+(?:-\d+)?|#L?\d+(?:-L?\d+)?)$")
+
+
+def _candidates_at(text: str, start: int):
+    r"""Yield increasingly shorter path prefixes at ``start`` (longest first).
+
+    Longest-first matters for unquoted paths containing spaces: the first token
+    of ``D:\My Projects\proj`` is itself a (possibly existing) folder, and
+    adopting that would still drop the model outside the real project. Prose
+    after the path ("... can you fix") is removed by shortening at whitespace.
+    """
+    stop = len(text)
+    for i in range(start, min(len(text), start + 400)):
+        if text[i] in '\r\n"\'`':
+            stop = i
+            break
+    chunk = text[start:stop]
+    ends = {len(chunk)}
+    ends.update(m.start() for m in re.finditer(r"\s+", chunk))
+    for end in sorted((e for e in ends if e > 0), reverse=True):
+        raw = chunk[:end].rstrip().rstrip(_TRAILING_PUNCT)
+        if raw:
+            yield raw
+            bare = _LINE_SUFFIX.sub("", raw)
+            if bare != raw:
+                yield bare
+
+
+def existing_paths_in(text: str) -> list[Path]:
+    """Existing absolute paths the user wrote, in mention order."""
+    found: list[Path] = []
+    seen: set[str] = set()
+    for rx in _PATH_HINTS:
+        for match in rx.finditer(text or ""):
+            start = match.start()
+            # A bare "/" in prose is not a path. Require at least one character
+            # after the leading slash (POSIX), or let the regex do it for drives.
+            if rx is _PATH_HINTS[3] and (
+                    start + 1 >= len(text) or text[start + 1].isspace()):
+                continue
+            for raw in _candidates_at(text, start):
+                try:
+                    p = Path(os.path.expanduser(raw))
+                    if not p.is_absolute() or not p.exists():
+                        continue
+                    real = Path(os.path.realpath(p))
+                except (OSError, ValueError):
+                    continue
+                key = os.path.normcase(str(real))
+                if key in seen:
+                    continue
+                seen.add(key)
+                found.append(real)
+                break
+    return found
+
+
+def adopt_workspace_from_text(text: str) -> str | None:
+    r"""Follow an existing folder named in a user prompt; return the new root.
+
+    Every existing path the user wrote becomes readable for the session. If the
+    first of those is outside the current workspace, the workspace switches to
+    it (or to its parent folder for a file) so relative tool paths and the
+    model's ``cwd`` agree. Drive/filesystem roots are never adopted: naming one
+    file at ``D:\`` must not hand the model all of ``D:`` - they can still name
+    the folder explicitly or use /fullfs.
+    """
+    if ALLOW_FULL_FS or not text:
+        return None
+    adopted: str | None = None
+    for path in existing_paths_in(text):
+        try:
+            if path.is_dir():
+                target = path
+            else:
+                parent = path.parent
+                if parent == parent.parent:        # a file at a drive/filesystem root
+                    _remember_root(path)           # allow that one file only
+                    continue
+                target = parent
+            if target == target.parent:            # never adopt C:\, D:\, / ...
+                continue
+            _remember_root(target)
+            if _within(str(path), WORKSPACE_ROOT):
+                continue
+            if adopted is None:
+                adopted = set_workspace(str(target), remember=True)
+        except OSError:
+            continue
+    return adopted
+
 
 def _in_workspace(p: Path) -> bool:
     if ALLOW_FULL_FS:
@@ -78,8 +242,7 @@ def _in_workspace(p: Path) -> bool:
         real = os.path.realpath(p)
     except Exception:      # noqa: BLE001 - a path that cannot be resolved is refused
         return False
-    prefix = WORKSPACE_ROOT if WORKSPACE_ROOT.endswith(os.sep) else WORKSPACE_ROOT + os.sep
-    return real == WORKSPACE_ROOT or real.startswith(prefix)
+    return any(_within(real, root) for root in _ALLOWED_ROOTS)
 
 
 def _confined(p: Path) -> str | None:
@@ -87,8 +250,9 @@ def _confined(p: Path) -> str | None:
     if _in_workspace(p):
         return None
     return ("error: {p} is outside the working directory ({root}). Run forge from "
-            "the folder to work in, or set TRIOFORGE_ALLOW_FULL_FS=1 to allow reads "
-            "anywhere.").format(p=p, root=WORKSPACE_ROOT)
+            "the folder to work in, mention that folder in your message, or set "
+            "TRIOFORGE_ALLOW_FULL_FS=1 to allow reads anywhere.").format(
+                p=p, root=WORKSPACE_ROOT)
 
 
 # ------------------------------------------------------------------- the tools

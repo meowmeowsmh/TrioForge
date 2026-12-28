@@ -192,7 +192,7 @@ class Agent:
     def __init__(self, backend, session, *, use_tools: bool = True,
                  native_tools: bool = False,
                  approve: Callable[[str, dict, str], bool] | None = None,
-                 persist=None):
+                 persist=None, adopt_workspace: bool = False):
         self.backend = backend
         self.session = session
         self.use_tools = use_tools
@@ -201,6 +201,10 @@ class Agent:
         self.native_tools = native_tools
         self.approve = approve
         self.persist = persist
+        # When the user names a project on another drive ("D:\proj ..."), move
+        # the workspace there instead of rejecting every file tool. The TUI
+        # turns this on; scripted callers and tests keep the old cwd semantics.
+        self.adopt_workspace = adopt_workspace
         self._allow_all = False
 
     # ------------------------------------------------------------------ prompt
@@ -304,7 +308,7 @@ class Agent:
              should_stop: Callable[[], bool] | None = None) -> Turn:
         """Run the turn. ``on_event(kind, payload)`` drives the UI.
 
-        kinds: reasoning · content · tool_start · tool_end · approval · done
+        kinds: reasoning · content · workspace · tool_start · tool_end · approval · done
 
         ``should_stop`` is polled between streamed chunks, between steps and
         between tool calls, so a long local generation can be abandoned. It
@@ -312,6 +316,17 @@ class Agent:
         timeout); everything else stops within a chunk.
         """
         result = Turn()
+        if self.adopt_workspace and self.use_tools:
+            # A path typed in the prompt is the user choosing the project. Do
+            # this BEFORE _messages() so the system prompt's cwd is the folder
+            # the tools will actually use, and before any tool call can bounce
+            # off the confinement with an "outside the working directory" error.
+            last_user = next((m for m in reversed(self.session.messages)
+                              if m.role == "user"), None)
+            moved = TL.adopt_workspace_from_text(
+                last_user.content if last_user is not None else "")
+            if moved:
+                on_event("workspace", {"path": moved})
         messages = self._messages()
         read_only_rounds = 0
 

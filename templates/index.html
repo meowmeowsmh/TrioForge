@@ -1768,6 +1768,11 @@ video.tf-video {
           <option value="claude">Claude (Anthropic)</option>
           <option value="gemini">Gemini (Google)</option>
           <option value="openrouter">OpenRouter (models)</option>
+          <option value="cerebras">Cerebras (free tier)</option>
+          <option value="nvidia">NVIDIA NIM (free tier)</option>
+          <option value="requesty">Requesty (free tier)</option>
+          <option value="tokenhub">Tencent TokenHub (free tier)</option>
+          <option value="alibaba">Alibaba Model Studio (free tier)</option>
           <option value="voice">🗣 Voice-to-Voice</option>
           <option value="comfyui">🖼️ Image (OpenRouter / Gemini / ComfyUI)</option>
           <option value="comfyui-video">🎬 Video (OpenRouter / ComfyUI)</option>
@@ -1830,6 +1835,7 @@ video.tf-video {
           </svg>
         </button>
         <button class="clear-btn" id="settingsBtn" onclick="openSettingsModal()" title="Context length for llama.cpp">✏️</button>
+        <button class="clear-btn" id="freeProvidersBtn" onclick="openFreeProvidersModal()" title="Free AI providers — free API tokens from OpenRouter, Gemini, Groq, Cerebras, NVIDIA, Requesty, TokenHub, Alibaba, plus local models" style="border-color:rgba(63,185,80,0.45); color:#3fb950;">🆓</button>
         <button class="clear-btn" id="shortcutsBtn" onclick="toggleShortcutsModal()" title="Help &amp; keyboard shortcuts (Ctrl+/)">⌨️</button>
         <button class="clear-btn" id="statsBtn" onclick="openStatsModal()" title="Token usage & cost">📊</button>
         <button class="clear-btn" id="compareBtn" onclick="toggleComparePanel()" title="A/B compare — run two models side-by-side" style="border-color:rgba(240,136,62,0.4); color:#f0883e;">⚔️</button>
@@ -3564,7 +3570,11 @@ function speakLocal(text, note) {
 var TRIO_PROVIDER_KEY = 'trio_ai_provider';
 var TRIO_MODEL_KEY = 'trio_ai_model';
 var TRIO_CTX_KEY = 'trio_llamacpp_ctx';
-var KEY_PROVIDERS = ['groq', 'huggingface', 'deepseek', 'claude', 'gemini', 'openrouter'];
+var KEY_PROVIDERS = ['groq', 'huggingface', 'deepseek', 'claude', 'gemini', 'openrouter',
+                     'cerebras', 'nvidia', 'requesty', 'tokenhub', 'alibaba'];
+// API providers with a free tier (so the UI labels them 🆓 free instead of 💰 paid).
+var FREE_API_PROVIDERS = ['groq', 'huggingface', 'gemini', 'openrouter',
+                          'cerebras', 'nvidia', 'requesty', 'tokenhub', 'alibaba'];
 
 function readAiProvider() {
     return localStorage.getItem(TRIO_PROVIDER_KEY)
@@ -3616,7 +3626,8 @@ function saveLlamacppCtx(v) {
 }
 
 function describeProvider(provider) {
-    return KEY_PROVIDERS.indexOf(provider) !== -1 ? '💰 Paid (API)' : '🆓 Free (local)';
+    if (KEY_PROVIDERS.indexOf(provider) === -1) return '🆓 Free (local)';
+    return FREE_API_PROVIDERS.indexOf(provider) !== -1 ? '🆓 Free tier (API)' : '💰 Paid (API)';
 }
 function formatAiError(provider, msg) {
     msg = (msg || '').toString().trim();
@@ -3637,7 +3648,7 @@ function formatAiError(provider, msg) {
         friendly = 'Paid API has no remaining credit/quota — top up billing or switch to a free model (Ollama / llama.cpp).';
     } else if (/(429|rate limit|too many requests)/.test(lower)) {
         category = 'rate_limit';
-        friendly = 'Rate limit hit — wait a moment and retry.';
+        friendly = 'Rate limit hit — wait a moment and retry, or switch to another free provider (🆓 button in the toolbar).';
     } else if (/(500|502|503|504|server error|overloaded|internal server)/.test(lower)) {
         category = 'server';
         friendly = 'Service returned a server error — try again later.';
@@ -3663,7 +3674,9 @@ function formatAiError(provider, msg) {
         friendly = 'Could not reach the service — check connection, or start the local service / install the dependency.';
     }
     if (category === 'other' && KEY_PROVIDERS.indexOf(provider) !== -1) {
-        friendly = friendly + ' — this is a paid API; check your account/billing.';
+        friendly = friendly + (FREE_API_PROVIDERS.indexOf(provider) !== -1
+            ? ' — free-tier API; check its quota/rate limit or try another free provider.'
+            : ' — this is a paid API; check your account/billing.');
     }
     return describeProvider(provider) + ' · ' + friendly;
 }
@@ -4058,7 +4071,7 @@ providerSelect.addEventListener('change', function() {
 
     // Persist the PREVIOUS provider's key before we overwrite the field, so
     // switching never loses a key that was typed but not yet blurred.
-    if (['groq', 'huggingface', 'deepseek', 'claude', 'gemini', 'openrouter'].includes(prevProvider)) {
+    if (KEY_PROVIDERS.indexOf(prevProvider) !== -1) {
         saveApiKey(prevProvider, keyInput.value);
     }
 
@@ -4080,7 +4093,7 @@ providerSelect.addEventListener('change', function() {
         return;
     }
     stopVoicePolling();
-    if (provider === 'groq' || provider === 'huggingface' || provider === 'deepseek' || provider === 'claude' || provider === 'gemini' || provider === 'openrouter') {
+    if (KEY_PROVIDERS.indexOf(provider) !== -1) {
         keyInput.style.display = 'inline-block';
         var placeholder = '';
         if (provider === 'groq') placeholder = 'Enter Groq API Key';
@@ -4089,6 +4102,11 @@ providerSelect.addEventListener('change', function() {
         else if (provider === 'claude') placeholder = 'Enter Anthropic API Key';
         else if (provider === 'gemini') placeholder = 'Enter Gemini API Key';
         else if (provider === 'openrouter') placeholder = 'Enter OpenRouter API Key';
+        else if (provider === 'cerebras') placeholder = 'Enter Cerebras API Key';
+        else if (provider === 'nvidia') placeholder = 'Enter NVIDIA API Key';
+        else if (provider === 'requesty') placeholder = 'Enter Requesty API Key';
+        else if (provider === 'tokenhub') placeholder = 'Enter Tencent TokenHub API Key';
+        else if (provider === 'alibaba') placeholder = 'Enter Alibaba Model Studio API Key';
         keyInput.placeholder = placeholder;
         keyInput.value = loadApiKey(provider);
     } else {
@@ -4110,7 +4128,7 @@ apiKeyInput.addEventListener('input', function() {
         // Image/video: the backend reads the openrouter or gemini key, so store it
         // under BOTH the image backend it was chosen for and the provider name.
         saveApiKey(loadApiKey('gemini') && !loadApiKey('openrouter') ? 'gemini' : 'openrouter', this.value);
-    } else if (provider === 'groq' || provider === 'huggingface' || provider === 'deepseek' || provider === 'claude' || provider === 'gemini' || provider === 'openrouter') {
+    } else if (KEY_PROVIDERS.indexOf(provider) !== -1) {
         saveApiKey(provider, this.value);
     }
 });
@@ -4119,7 +4137,7 @@ apiKeyInput.addEventListener('blur', function() {
     if (provider === 'comfyui' || provider === 'comfyui-video') {
         saveApiKey(loadApiKey('gemini') && !loadApiKey('openrouter') ? 'gemini' : 'openrouter', this.value);
         status.textContent = '🔑 Key saved for image/video generation.';
-    } else if (provider === 'groq' || provider === 'huggingface' || provider === 'deepseek' || provider === 'claude' || provider === 'gemini' || provider === 'openrouter') {
+    } else if (KEY_PROVIDERS.indexOf(provider) !== -1) {
         saveApiKey(provider, this.value);
         loadModels();  // re-scan the model list live with the new key
         if (provider === 'deepseek') checkDeepSeekStatus();
@@ -6437,7 +6455,8 @@ function refreshRagDocuments() {
 }
 
 // ─── A/B model compare ─────────────────────────────────────────
-var CMP_PROVIDERS = ['ollama', 'llamacpp', 'groq', 'deepseek', 'claude', 'openrouter', 'gemini', 'huggingface'];
+var CMP_PROVIDERS = ['ollama', 'llamacpp', 'groq', 'deepseek', 'claude', 'openrouter', 'gemini', 'huggingface',
+                     'cerebras', 'nvidia', 'requesty', 'tokenhub', 'alibaba'];
 function populateCompareProviders() {
     CMP_PROVIDERS.forEach(function(p) {
         var name = p;
@@ -7248,10 +7267,11 @@ function actuallySend(text) {
             waitNote.textContent = '⏳ Waiting for ' + provider + '… ' + s + 's';
         }
     }, 500);
-    if (provider === 'groq' || provider === 'huggingface' || provider === 'deepseek' || provider === 'claude' || provider === 'gemini' || provider === 'openrouter') {
+    if (KEY_PROVIDERS.indexOf(provider) !== -1) {
         saveApiKey(provider, apiKey);
     }
-    var streamingProviders = ['ollama', 'llamacpp', 'deepseek', 'groq', 'openrouter', 'huggingface', 'claude'];
+    var streamingProviders = ['ollama', 'llamacpp', 'deepseek', 'groq', 'openrouter', 'huggingface', 'claude',
+                              'cerebras', 'nvidia', 'requesty', 'tokenhub', 'alibaba'];
     var endpoint = (streamingProviders.indexOf(provider) !== -1) ? '/chat_stream' : '/chat';
     // Reads the persona once, defensively: it is evaluated while building the
     // request, so a throw here would abandon the message with a live spinner and
@@ -11599,6 +11619,80 @@ function closeSettingsModal() {
     document.getElementById('settingsModal').style.display = 'none';
 }
 
+// ── Free AI providers modal ──────────────────────────────
+function openFreeProvidersModal() {
+    var m = document.getElementById('freeProvidersModal');
+    if (!m) return;
+    m.style.display = 'flex';
+    var list = document.getElementById('freeProvidersList');
+    list.innerHTML = '<div style="color:#8b949e; font-size:12px;">Loading…</div>';
+    fetch('/api/free_providers').then(function(r) { return r.json(); }).then(function(items) {
+        list.innerHTML = '';
+        (items || []).forEach(function(p) {
+            var row = document.createElement('div');
+            row.style.cssText = 'border:1px solid #333; border-radius:10px; padding:12px; background:#0f0f16;';
+            var head = document.createElement('div');
+            head.style.cssText = 'display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;';
+            var nm = document.createElement('strong');
+            nm.textContent = p.name || p.id;
+            head.appendChild(nm);
+            var hasKey = false;
+            try { hasKey = !!loadApiKey(p.id); } catch (e) {}
+            var local = p.kind === 'local';
+            var badge = document.createElement('span');
+            badge.textContent = local ? '🖥 Local · unlimited' : (hasKey || p.configured ? '✓ key set' : '🆓 free tier');
+            badge.style.cssText = 'font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid #333; color:' + (badge.textContent.indexOf('✓') === 0 ? '#3fb950' : '#58a6ff') + ';';
+            head.appendChild(badge);
+            var use = document.createElement('button');
+            use.textContent = 'Use';
+            use.style.cssText = 'margin-left:auto; padding:4px 12px; border:1px solid #333; background:#1c1c26; color:#e1e4e8; border-radius:6px; cursor:pointer;';
+            use.onclick = function() {
+                var sel = document.getElementById('providerSelect');
+                if (sel) { sel.value = p.id; sel.dispatchEvent(new Event('change')); }
+                closeFreeProvidersModal();
+            };
+            head.appendChild(use);
+            row.appendChild(head);
+            var lim = document.createElement('div');
+            lim.style.cssText = 'font-size:12px; color:#e1e4e8;';
+            lim.textContent = p.limit || '';
+            row.appendChild(lim);
+            if (p.models) {
+                var md = document.createElement('div');
+                md.style.cssText = 'font-size:11px; color:#8b949e; margin-top:2px;';
+                md.textContent = 'Models: ' + p.models;
+                row.appendChild(md);
+            }
+            if (p.env) {
+                var env = document.createElement('div');
+                env.style.cssText = 'font-size:11px; color:#8b949e; margin-top:2px;';
+                env.textContent = 'Env var: ' + p.env;
+                row.appendChild(env);
+            }
+            if (p.signup) {
+                var a = document.createElement('a');
+                a.href = p.signup; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                a.textContent = 'Get a free key ↗';
+                a.style.cssText = 'display:inline-block; margin-top:6px; font-size:12px; color:#58a6ff;';
+                row.appendChild(a);
+            }
+            if (p.note) {
+                var nt = document.createElement('div');
+                nt.style.cssText = 'font-size:11px; color:#66707b; margin-top:2px;';
+                nt.textContent = p.note;
+                row.appendChild(nt);
+            }
+            list.appendChild(row);
+        });
+    }).catch(function(e) {
+        list.innerHTML = '<div style="color:#f85149; font-size:12px;">Could not load the provider list: ' + (e && e.message || e) + '</div>';
+    });
+}
+function closeFreeProvidersModal() {
+    var m = document.getElementById('freeProvidersModal');
+    if (m) m.style.display = 'none';
+}
+
 // Context length as buttons, in its own dialog. They drive the SAME <select> the input
 // bar uses, by setting its value and firing its change event, so the existing handler does
 // the persisting and the llama-server restart - one implementation, and the two controls
@@ -11978,6 +12072,22 @@ if ('serviceWorker' in navigator) {
       changing it restarts llama-server. Ignored by the other providers.
     </p>
     <div id="ctxBtnGrid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:6px;"></div>
+  </div>
+</div>
+
+<!-- Free AI providers modal -->
+<div id="freeProvidersModal" onclick="if(event.target===this)closeFreeProvidersModal()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:10003; align-items:center; justify-content:center;">
+  <div style="background:#14141c; border:1px solid #333; border-radius:14px; padding:20px; width:min(760px, 95vw); max-height:88vh; overflow:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <strong style="font-size:16px;">🆓 Free AI providers</strong>
+      <button onclick="closeFreeProvidersModal()" style="background:transparent;border:none;color:#aaa;font-size:20px;cursor:pointer;">✕</button>
+    </div>
+    <p style="font-size:12px; color:#8b949e; margin:0 0 12px;">
+      Free API tokens (OpenAI-compatible), plus unlimited local inference. Paste a key into the
+      <b>API Key</b> field next to the provider picker, or set the env var before starting TrioForge.
+      Quotas are the providers' published free allowances and can change.
+    </p>
+    <div id="freeProvidersList" style="display:flex; flex-direction:column; gap:8px;"></div>
   </div>
 </div>
 

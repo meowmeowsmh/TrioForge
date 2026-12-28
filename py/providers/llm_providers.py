@@ -3136,6 +3136,257 @@ class OpenRouterProvider(LLMProvider):
         raise ProviderError("OpenRouter images endpoint returned an image with no data.")
 
 
+# ── Free-tier OpenAI-compatible providers ──────────────────────────────────
+# These platforms all speak the OpenAI chat/completions protocol, so they share
+# one implementation. Each subclass only declares its endpoint, env var and a
+# curated model list (shown even before a key is entered, because /models
+# requires auth).
+
+class OpenAICompatProvider(LLMProvider):
+    """Shared implementation for OpenAI-compatible chat providers."""
+
+    LABEL = "OpenAI-compatible"
+    BASE_URL = ""
+    ENV_KEY = ""
+    FALLBACK_MODELS: List[str] = []
+    MAX_OUTPUT_TOKENS = 16384
+    EXTRA_HEADERS: Dict[str, str] = {}
+
+    def __init__(self, api_key: Optional[str] = None):
+        self._default_key = api_key or os.environ.get(self.ENV_KEY)
+        self._available = bool(self._default_key)
+        if not self._available:
+            logger.warning("%s not set. Provide it via UI or set env var.", self.ENV_KEY)
+
+    def _get_key(self, kwargs) -> str:
+        key = _clean_api_key(kwargs.get("api_key") or self._default_key, self.LABEL)
+        if not key:
+            raise ProviderError(
+                f"{self.LABEL} API key is required. Enter it in the API Key field.")
+        return key
+
+    def _headers(self, key: str) -> Dict[str, str]:
+        headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+        headers.update(self.EXTRA_HEADERS)
+        return headers
+
+    def list_models(self, api_key: Optional[str] = None) -> List[str]:
+        key = api_key or self._default_key
+        backup = list(self.FALLBACK_MODELS)
+        if not key:
+            return backup
+        try:
+            live = _fetch_openai_models(f"{self.BASE_URL}/models",
+                                        {"Authorization": f"Bearer {key}"})
+            return _dedup(backup + live)
+        except Exception as e:
+            logger.warning("Failed to fetch %s models: %s", self.LABEL, e)
+            return backup
+
+    def _chat(self, messages, key, model, temperature, max_tokens, tools=None, timeout=180):
+        payload = {
+            "model": model or (self.FALLBACK_MODELS[0] if self.FALLBACK_MODELS else ""),
+            "messages": messages,
+            "temperature": temperature,
+        }
+        if max_tokens:
+            payload["max_tokens"] = min(int(max_tokens), self.MAX_OUTPUT_TOKENS)
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+        resp = requests.post(f"{self.BASE_URL}/chat/completions", headers=self._headers(key),
+                             json=payload, timeout=timeout)
+        if resp.status_code != 200:
+            raise ProviderError(
+                f"{self.LABEL} API error ({resp.status_code}): " + (resp.text or "")[:300])
+        return resp.json()
+
+    def generate_raw(self, messages: List[Dict[str, str]], model: Optional[str] = None,
+                     **kwargs) -> dict:
+        key = self._get_key(kwargs)
+        temperature = kwargs.get("temperature", self.DEFAULT_TEMPERATURE)
+        data = self._chat(messages, key, model, temperature,
+                          kwargs.get("max_tokens"), tools=kwargs.get("tools"))
+        msg = data["choices"][0]["message"]
+        reasoning = msg.get("reasoning") or msg.get("reasoning_content")
+        if reasoning:
+            self.last_reasoning = reasoning
+        tool_calls = None
+        if msg.get("tool_calls"):
+            tool_calls = [{
+                "id": tc["id"], "type": "function",
+                "function": {"name": tc["function"]["name"],
+                             "arguments": tc["function"]["arguments"]},
+            } for tc in msg["tool_calls"]]
+        return {"role": "assistant", "content": msg.get("content") or "",
+                "tool_calls": tool_calls}
+
+    def generate(self, messages: List[Dict[str, str]], model: Optional[str] = None,
+                 **kwargs) -> str:
+        return self.generate_raw(messages, model=model, **kwargs).get("content") or ""
+
+    def generate_with_image(self, messages: List[Dict[str, str]],
+                            images: List[Dict], **kwargs) -> str:
+        key = self._get_key(kwargs)
+        model = kwargs.get("model") or (self.FALLBACK_MODELS[0] if self.FALLBACK_MODELS else "")
+        temperature = kwargs.get("temperature", self.DEFAULT_TEMPERATURE)
+        content_parts = []
+        for img in images:
+            b64 = _strip_b64_prefix(img.get("b64", "") or "")
+            mime = img.get("mime") or "image/png"
+            content_parts.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:{mime};base64,{b64}"},
+            })
+        last_text = messages[-1].get("content", "") if messages else ""
+        content_parts.append({"type": "text", "text": last_text})
+        vision_messages = [{"role": m["role"], "content": m["content"]}
+                           for m in messages[:-1]] + [{"role": "user", "content": content_parts}]
+        data = self._chat(vision_messages, key, model, temperature, kwargs.get("max_tokens"))
+        return data["choices"][0]["message"].get("content") or ""
+
+    def generate_multimodal(self, messages: List[Dict[str, str]],
+                            images: Optional[List[Dict]] = None,
+                            videos: Optional[List[Dict]] = None, **kwargs) -> str:
+        if images:
+            return self.generate_with_image(messages, images, **kwargs)
+        if videos:
+            note = f"[{len(videos)} video(s) attached — this provider does not support native video input]"
+            messages = list(messages)
+            if messages:
+                messages[-1] = {**messages[-1],
+                                "content": note + "\n" + messages[-1].get("content", "")}
+        return self.generate(messages, **kwargs)
+
+
+class CerebrasProvider(OpenAICompatProvider):
+    """Cerebras Inference — free tier (1M tokens/day), OpenAI-compatible."""
+    LABEL = "Cerebras"
+    BASE_URL = "https://api.cerebras.ai/v1"
+    ENV_KEY = "CEREBRAS_API_KEY"
+    MAX_OUTPUT_TOKENS = 8192
+    FALLBACK_MODELS = ["gpt-oss-120b", "qwen-3-32b", "llama-3.3-70b", "llama3.1-8b"]
+
+
+class NvidiaNimProvider(OpenAICompatProvider):
+    """NVIDIA NIM — free developer tier, 40 req/min across many models."""
+    LABEL = "NVIDIA NIM"
+    BASE_URL = "https://integrate.api.nvidia.com/v1"
+    ENV_KEY = "NVIDIA_API_KEY"
+    MAX_OUTPUT_TOKENS = 8192
+    FALLBACK_MODELS = [
+        "meta/llama-3.3-70b-instruct",
+        "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/llama-3.1-nemotron-70b-instruct",
+        "deepseek-ai/deepseek-r1",
+        "qwen/qwen2.5-72b-instruct",
+    ]
+
+
+class RequestyProvider(OpenAICompatProvider):
+    """Requesty — free 200 req/day router, works with coding agents."""
+    LABEL = "Requesty"
+    BASE_URL = "https://router.requesty.ai/v1"
+    ENV_KEY = "REQUESTY_API_KEY"
+    MAX_OUTPUT_TOKENS = 16384
+    FALLBACK_MODELS = [
+        "openai/gpt-4o-mini",
+        "anthropic/claude-3.5-sonnet",
+        "google/gemini-2.0-flash-001",
+        "deepseek/deepseek-chat",
+        "meta-llama/llama-3.3-70b-instruct",
+    ]
+
+
+class TokenHubProvider(OpenAICompatProvider):
+    """Tencent Cloud TokenHub — free token pool (1M tokens), OpenAI-compatible.
+
+    Defaults to the Singapore (global) endpoint; mainland accounts can override
+    with TOKENHUB_BASE_URL=https://tokenhub.tencentmaas.com/v1.
+    """
+    LABEL = "Tencent TokenHub"
+    BASE_URL = os.environ.get("TOKENHUB_BASE_URL", "https://tokenhub-intl.tencentmaas.com/v1")
+    ENV_KEY = "TOKENHUB_API_KEY"
+    MAX_OUTPUT_TOKENS = 8192
+    FALLBACK_MODELS = ["deepseek-v4-pro", "deepseek-v3", "deepseek-r1", "hy4"]
+
+
+class AlibabaModelStudioProvider(OpenAICompatProvider):
+    """Alibaba Cloud Model Studio (Bailian/DashScope) — free token quotas.
+
+    Defaults to the Singapore endpoint; set
+    ALIBABA_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1 for Beijing.
+    """
+    LABEL = "Alibaba Model Studio"
+    BASE_URL = os.environ.get(
+        "ALIBABA_BASE_URL", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1")
+    ENV_KEY = "DASHSCOPE_API_KEY"
+    MAX_OUTPUT_TOKENS = 8192
+    FALLBACK_MODELS = ["qwen-plus", "qwen-turbo", "qwen-max", "qwen3-max"]
+
+
+#: Free-tier provider info shown in the UI's "Free AI providers" panel.
+#: Quotas are the providers' published free allowances and can change.
+FREE_PROVIDER_CATALOG = [
+    {
+        "id": "openrouter", "name": "OpenRouter", "kind": "api",
+        "limit": "20 req/min · 50 req/day on :free models (1,000/day after $10 credits)",
+        "models": "Nemotron 3 Ultra, Nemotron 3.5 Super VL, coding & embedding models",
+        "env": "OPENROUTER_API_KEY", "signup": "https://openrouter.ai/keys",
+        "note": "Free account; no card needed for the base free tier.",
+    },
+    {
+        "id": "gemini", "name": "Google AI Studio (Gemini)", "kind": "api",
+        "limit": "1,500 requests/day (up to 1M token context)",
+        "models": "Gemini series",
+        "env": "GEMINI_API_KEY", "signup": "https://aistudio.google.com/app/apikey",
+        "note": "Google account; no credit card required.",
+    },
+    {
+        "id": "groq", "name": "Groq", "kind": "api",
+        "limit": "1,000 requests/day (up to 131K context)",
+        "models": "Fast open-weight models (Llama, Qwen, DeepSeek variants)",
+        "env": "GROQ_API_KEY", "signup": "https://console.groq.com/keys",
+        "note": "Free account; no credit card required.",
+    },
+    {
+        "id": "cerebras", "name": "Cerebras", "kind": "api",
+        "limit": "1,000,000 tokens/day + $5 one-time credit",
+        "models": "High-speed Llama, Qwen and gpt-oss models",
+        "env": "CEREBRAS_API_KEY", "signup": "https://cloud.cerebras.ai/",
+        "note": "Free account signup.",
+    },
+    {
+        "id": "nvidia", "name": "NVIDIA NIM", "kind": "api",
+        "limit": "40 requests/minute across many models",
+        "models": "Llama, Mistral, Nemotron, vision/coding models",
+        "env": "NVIDIA_API_KEY", "signup": "https://build.nvidia.com/",
+        "note": "Free NVIDIA developer account.",
+    },
+    {
+        "id": "requesty", "name": "Requesty", "kind": "api",
+        "limit": "200 requests/day, no trial timer",
+        "models": "Curated free coding & chat models",
+        "env": "REQUESTY_API_KEY", "signup": "https://app.requesty.ai/",
+        "note": "Free account; works with coding agents.",
+    },
+    {
+        "id": "tokenhub", "name": "Tencent Cloud TokenHub", "kind": "api",
+        "limit": "1,000,000 free tokens across 14+ models",
+        "models": "DeepSeek V4/V3/R1, Qwen3, Hunyuan",
+        "env": "TOKENHUB_API_KEY", "signup": "https://console.cloud.tencent.com/tokenhub/apikey",
+        "note": "Tencent Cloud account; activate the free offer. Singapore endpoint by default.",
+    },
+    {
+        "id": "alibaba", "name": "Alibaba Cloud Model Studio", "kind": "api",
+        "limit": "Free token quotas across models (up to 12 months free tier)",
+        "models": "Qwen and Wan models",
+        "env": "DASHSCOPE_API_KEY", "signup": "https://modelstudio.console.alibabacloud.com/",
+        "note": "Account registration + card verification. Singapore endpoint by default.",
+    },
+]
+
+
 # ── Shared provider factory ────────────────────────────────────────────────
 # A single place to instantiate providers so every feature (notes, corkboard,
 # chat, …) uses the same constructors and can share cached instances.
@@ -3149,6 +3400,11 @@ _PROVIDER_CLASSES = {
     "claude": ClaudeProvider,
     "openrouter": OpenRouterProvider,
     "gemini": GeminiProvider,
+    "cerebras": CerebrasProvider,
+    "nvidia": NvidiaNimProvider,
+    "requesty": RequestyProvider,
+    "tokenhub": TokenHubProvider,
+    "alibaba": AlibabaModelStudioProvider,
 }
 
 _provider_cache = {}

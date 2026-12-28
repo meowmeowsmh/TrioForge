@@ -3,6 +3,27 @@
 All notable changes to TrioForge, newest first. This file is also the body of each
 GitHub release (a workflow publishes it whenever a `v*` tag is pushed).
 
+## [Unreleased]
+
+- **Free-tier AI providers.** Added OpenAI-compatible providers **Cerebras**, **NVIDIA NIM**,
+  **Requesty**, **Tencent Cloud TokenHub** (Singapore endpoint by default; override with
+  `TOKENHUB_BASE_URL`) and **Alibaba Cloud Model Studio** (Singapore DashScope endpoint;
+  override with `ALIBABA_BASE_URL`). They support chat, streaming, tool calls and vision input
+  through the shared OpenAI-compatible client.
+- **🆓 Free AI providers panel** (new toolbar button): lists each provider's free quota,
+  sample models, signup link and env var, with a one-click "Use" button that switches the
+  provider picker. Providers with a server-side key are badged ✓; a key saved in the browser
+  is detected too.
+- **Free-tier labelling** — `describeProvider` now shows "🆓 Free tier (API)" for free API
+  providers instead of "💰 Paid", and the 429 rate-limit message suggests switching to another
+  free provider.
+- Provider pickers in Notes, Cork Board and the TUI, plus the A/B compare and streaming lists,
+  now include the new providers (and Gemini/OpenRouter, which Notes and Cork Board were missing).
+- **The TUI follows the project path you paste.** A prompt that names an existing folder outside
+  the launch directory (e.g. `D:\calculator_html can you improve this page`) now makes that
+  folder the working directory while keeping the old one readable. Previously every `view`,
+  `grep` and `write` bounced with "outside the working directory" before the model gave up.
+
 ## [2.0.0] — the newest release
 
 **The release to install.** A jump from 1.9.9, carrying everything below plus:

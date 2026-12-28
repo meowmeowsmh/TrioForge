@@ -147,6 +147,13 @@ from providers.llm_providers import (
     ClaudeProvider,
     OpenRouterProvider,
     GeminiProvider,
+    CerebrasProvider,
+    NvidiaNimProvider,
+    RequestyProvider,
+    TokenHubProvider,
+    AlibabaModelStudioProvider,
+    OpenAICompatProvider,
+    FREE_PROVIDER_CATALOG,
     model_supports_vision,
     VISION_MODELS,
     describe_or_extract_file,
@@ -1827,9 +1834,15 @@ providers = {
     "claude": ClaudeProvider(),
     "openrouter": OpenRouterProvider(),
     "gemini": GeminiProvider(),
+    "cerebras": CerebrasProvider(),
+    "nvidia": NvidiaNimProvider(),
+    "requesty": RequestyProvider(),
+    "tokenhub": TokenHubProvider(),
+    "alibaba": AlibabaModelStudioProvider(),
 }
 
-API_PROVIDERS = {"groq", "huggingface", "deepseek", "claude", "openrouter", "gemini"}
+API_PROVIDERS = {"groq", "huggingface", "deepseek", "claude", "openrouter", "gemini",
+                 "cerebras", "nvidia", "requesty", "tokenhub", "alibaba"}
 
 
 def _bot_meta(provider_name, model, reasoning=None, tools=None):
@@ -1955,6 +1968,13 @@ PROVIDER_PRICING = {
     "claude":      {"input": 3.00, "output": 15.00},
     "openrouter":  {"input": 0.25, "output": 1.00},
     "gemini":      {"input": 0.30, "output": 2.50},
+    # Free-tier providers — tracked at $0; paid usage above the free quota is
+    # charged against the account balance, not estimated here.
+    "cerebras":    {"input": 0.0, "output": 0.0},
+    "nvidia":      {"input": 0.0, "output": 0.0},
+    "requesty":    {"input": 0.0, "output": 0.0},
+    "tokenhub":    {"input": 0.0, "output": 0.0},
+    "alibaba":     {"input": 0.0, "output": 0.0},
 }
 
 
@@ -2189,6 +2209,28 @@ def get_provider_model_catalog():
         except Exception:
             pass
     return jsonify({'models': _cached_models(provider_name, api_key or 'None')})
+
+
+@app.route('/api/free_providers', methods=['GET'])
+def get_free_providers():
+    """Free AI provider guide: quota, signup link, env var and whether a key
+    is already configured on this machine (so the UI can badge ready providers)."""
+    items = []
+    for p in FREE_PROVIDER_CATALOG:
+        entry = dict(p)
+        entry["configured"] = bool(os.environ.get(p.get("env", "")))
+        items.append(entry)
+    items.extend([
+        {"id": "llamacpp", "name": "llama.cpp (local)", "kind": "local",
+         "limit": "Unlimited — runs on your hardware, offline",
+         "models": "Any GGUF in models/", "env": "", "signup": "",
+         "note": "Zero rate limits; no API key.", "configured": True},
+        {"id": "ollama", "name": "Ollama (local)", "kind": "local",
+         "limit": "Unlimited — runs on your hardware",
+         "models": "Any pulled Ollama model", "env": "", "signup": "",
+         "note": "Zero rate limits; no API key.", "configured": True},
+    ])
+    return jsonify(items)
 
 
 
@@ -6181,7 +6223,7 @@ def chat():
             extra_kwargs['num_gpu'] = mem_settings['num_gpu']
             extra_kwargs['low_vram'] = mem_settings['low_vram']
 
-        use_tools = (not images and not videos and not audio_files) and provider_name in ("deepseek", "groq", "ollama", "llamacpp", "claude", "openrouter", "gemini") \
+        use_tools = (not images and not videos and not audio_files) and provider_name in ("deepseek", "groq", "ollama", "llamacpp", "claude", "openrouter", "gemini", "cerebras", "nvidia", "requesty", "tokenhub", "alibaba") \
             and _agent_has_tools()
 
         # llama.cpp is auto-started (and kept running) whenever it's the provider,
@@ -6307,6 +6349,11 @@ def _openai_stream_target(provider_name, api_key):
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
         return "https://router.huggingface.co/v1/chat/completions", headers
+    # Free-tier OpenAI-compatible providers: reuse the provider instance's base URL.
+    _compat = providers.get(provider_name)
+    if isinstance(_compat, OpenAICompatProvider):
+        return _compat.BASE_URL.rstrip("/") + "/chat/completions", {
+            "Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
     return None
 
 
@@ -6547,7 +6594,7 @@ def chat_stream():
             transcription_sources = [_with_source_path(a) for a in audio_files]
             if videos and _model_has_audio(provider_name, model):
                 transcription_sources.extend(_with_source_path(v) for v in videos)
-        use_tools = (not vision_images and not audio_files and not transcription_sources) and provider_name in ("deepseek", "groq", "ollama", "llamacpp", "claude", "openrouter", "gemini") \
+        use_tools = (not vision_images and not audio_files and not transcription_sources) and provider_name in ("deepseek", "groq", "ollama", "llamacpp", "claude", "openrouter", "gemini", "cerebras", "nvidia", "requesty", "tokenhub", "alibaba") \
             and _agent_has_tools()
 
         # llama.cpp is auto-started (and kept running) whenever it's the provider,

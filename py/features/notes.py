@@ -2214,6 +2214,13 @@ html.embedded #graphViewBtn { display: none !important; }</style>
                             <option value="groq">Groq</option>
                             <option value="deepseek">DeepSeek</option>
                             <option value="claude">Claude</option>
+                            <option value="gemini">Gemini (Google)</option>
+                            <option value="openrouter">OpenRouter (models)</option>
+                            <option value="cerebras">Cerebras (free tier)</option>
+                            <option value="nvidia">NVIDIA NIM (free tier)</option>
+                            <option value="requesty">Requesty (free tier)</option>
+                            <option value="tokenhub">Tencent TokenHub (free tier)</option>
+                            <option value="alibaba">Alibaba Model Studio (free tier)</option>
                         </select>
                         <select id="personaSelect" title="Assistant persona" style="max-width:150px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#8b949e; padding:4px 8px; font-size:13px;"></select>
                         <input type="text" id="personaCustomInput" placeholder="Describe persona…" style="display:none; max-width:150px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#8b949e; padding:4px 8px; font-size:12px;" autocomplete="off">
@@ -2471,7 +2478,10 @@ html.embedded #graphViewBtn { display: none !important; }</style>
     // ─── Shared AI preferences (provider + API key) across pages ──────
     var AI_PROVIDER_KEY = 'trio_ai_provider';
     var AI_MODEL_KEY = 'trio_ai_model';
-    var KEY_PROVIDERS = ['groq', 'huggingface', 'deepseek', 'claude'];
+    var KEY_PROVIDERS = ['groq', 'huggingface', 'deepseek', 'claude', 'gemini', 'openrouter',
+                         'cerebras', 'nvidia', 'requesty', 'tokenhub', 'alibaba'];
+    var FREE_API_PROVIDERS = ['groq', 'huggingface', 'gemini', 'openrouter',
+                              'cerebras', 'nvidia', 'requesty', 'tokenhub', 'alibaba'];
 
     function readAiProvider() {
         return localStorage.getItem(AI_PROVIDER_KEY)
@@ -2522,7 +2532,8 @@ html.embedded #graphViewBtn { display: none !important; }</style>
     }
 
     function describeProvider(provider) {
-        return KEY_PROVIDERS.includes(provider) ? '💰 Paid (API)' : '🆓 Free (local)';
+        if (!KEY_PROVIDERS.includes(provider)) return '🆓 Free (local)';
+        return FREE_API_PROVIDERS.includes(provider) ? '🆓 Free tier (API)' : '💰 Paid (API)';
     }
 
     function formatAiError(provider, msg) {
@@ -2544,7 +2555,7 @@ html.embedded #graphViewBtn { display: none !important; }</style>
             friendly = 'Paid API has no remaining credit/quota — top up billing or switch to a free model (Ollama / llama.cpp).';
         } else if (/(429|rate limit|too many requests)/.test(lower)) {
             category = 'rate_limit';
-            friendly = 'Rate limit hit — wait a moment and retry.';
+            friendly = 'Rate limit hit — wait a moment and retry, or switch to another free provider.';
         } else if (/(500|502|503|504|server error|overloaded|internal server)/.test(lower)) {
             category = 'server';
             friendly = 'Service returned a server error — try again later.';
@@ -2556,7 +2567,9 @@ html.embedded #graphViewBtn { display: none !important; }</style>
             friendly = 'Could not reach the service — check connection, or start the local service / install the dependency.';
         }
         if (category === 'other' && KEY_PROVIDERS.includes(provider)) {
-            friendly = friendly + ' — this is a paid API; check your account/billing.';
+            friendly = friendly + (FREE_API_PROVIDERS.includes(provider)
+                ? ' — free-tier API; check its quota/rate limit or try another free provider.'
+                : ' — this is a paid API; check your account/billing.');
         }
         return describeProvider(provider) + ' · ' + friendly;
     }
